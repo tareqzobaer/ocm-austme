@@ -353,7 +353,8 @@ footer{border-top:1px solid var(--border);color:var(--muted);font-size:12.5px;te
 </main>
 
 <footer>OBE Course Manager <b>v2.44</b> (<a href="https://mazhar17.github.io/ocm/" target="_blank" rel="noopener" style="color:var(--primary)">mazhar17.github.io/ocm</a>) · runs fully in your browser · data stays on your device (or your own Google Drive, if you choose) · export backups regularly from <b>Data &amp; Backup</b>
-<br>© 2026 Prof. Mazharul Islam (<a href="https://mazhar17.github.io/MI" target="_blank" rel="noopener" style="color:var(--primary)">mazhar17.github.io/MI</a>) · Distributed under the <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:var(--primary)">Creative Commons Attribution (CC BY) 4.0 International License</a></footer>
+<br>© 2026 Prof. Mazharul Islam (<a href="https://mazhar17.github.io/MI" target="_blank" rel="noopener" style="color:var(--primary)">mazhar17.github.io/MI</a>) · Distributed under the <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:var(--primary)">Creative Commons Attribution (CC BY) 4.0 International License</a>
+<br>Forked for AUST ME by Dr. Tareq Zobaer (<a href="https://github.com/tareqzobaer/ocm-austme" target="_blank" rel="noopener" style="color:var(--primary)">github.com/tareqzobaer/ocm-austme</a>) · adapted to run inside the OBE File Manager</footer>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -866,10 +867,60 @@ function load(){
   if(!state || !Array.isArray(state.courses)) state = { courses: [], activeCourseId: null };
   if(!Array.isArray(state.customTLA)) state.customTLA = [];
   if(!Array.isArray(state.customRes)) state.customRes = [];
+  embedLeftoversRemoved = cleanEmbedLeftovers();
   state.courses.forEach(ensureAust);
 }
+/* One-time, per browser. Before storeLocal() below existed, every save in the OBE File Manager's
+   embedded window wrote its one course over this store — replacing the standalone course list and
+   leaving that offering's students and marks behind here. Those copies are recognisable: only the
+   embed gives a course an id of the form <code>_<S|F><yy> with the code matching (see
+   embedFreshCourse(); standalone ids are uid()s, which never contain "_"), and their real data is on
+   the OBE Drive. So they are dropped from the store, once. The flag keeps it once: a course imported
+   later on purpose, from an embedded window's "Export this course", is never touched. */
+const EMBED_LEFTOVER_FLAG = "obe_embed_leftovers_cleaned_v1";
+let embedLeftoversRemoved = 0;
+function isEmbedLeftover(c){
+  const m = /^([A-Za-z]+\d+[A-Za-z]*)_([SF]\d{2})$/.exec(String((c && c.id) || ""));
+  return !!m && c.code === m[1];
+}
+function cleanEmbedLeftovers(){
+  try{
+    if(localStorage.getItem(EMBED_LEFTOVER_FLAG)) return 0;
+    const keep = state.courses.filter(c=>!isEmbedLeftover(c));
+    const n = state.courses.length - keep.length;
+    if(n){
+      state.courses = keep;
+      if(!keep.some(c=>c.id===state.activeCourseId)) state.activeCourseId = keep.length? keep[0].id : null;
+      /* The stored workspace itself, minus the copies — written whole here, in either mode, since at this
+         point state IS what was stored (embed mode only empties state.courses after load()). An unreadable
+         store never gets this far: state is then empty and n is 0. */
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    }
+    localStorage.setItem(EMBED_LEFTOVER_FLAG, new Date().toISOString());
+    return n;
+  }catch(e){ return 0; }
+}
+/* The one write to this browser's store — every caller goes through here. Standalone, the store is
+   the whole workspace. Embedded in the OBE File Manager it is the SAME store (same origin as the
+   standalone app), but the window holds just one course whose data lives on the OBE Drive: writing
+   state whole would replace the standalone user's own course list with that one course and leave its
+   students and marks behind in this browser. So embed mode writes back only the workspace settings it
+   shares with the standalone app, and leaves the stored courses exactly as they were. Throws like
+   localStorage.setItem, for the callers' own try/catch. */
+const SHARED_STATE_KEYS = ["inst","piSets","customTLA","customRes","ui"];
+function storeLocal(){
+  if(!IS_EMBED){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); return; }
+  const raw = localStorage.getItem(STORE_KEY);
+  let stored = { courses: [], activeCourseId: null };
+  if(raw){
+    try{ stored = JSON.parse(raw); }catch(e){ return; }   // unreadable — leave it for the standalone app, never overwrite it
+    if(!stored || typeof stored!=="object" || !Array.isArray(stored.courses)) return;
+  }
+  SHARED_STATE_KEYS.forEach(k=>{ if(state[k]!==undefined) stored[k] = state[k]; });
+  localStorage.setItem(STORE_KEY, JSON.stringify(stored));
+}
 function save(){
-  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  try{ storeLocal(); }
   catch(e){ toast("Warning: could not save (storage full?)"); }
   scheduleFileSave();
 }
@@ -921,7 +972,7 @@ async function openDataFile(){
     adoptState(data);
     fileHandle = h; filePermOk = true; fileDirty = false;
     await idbSet("main", h);
-    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+    try{ storeLocal(); }catch(e){}
     refresh(); updateFileChip(); toast("Now working on file: "+h.name);
   }catch(e){ if(e && e.name!=="AbortError") alert("Could not open file: "+e.message); }
 }
@@ -944,7 +995,7 @@ async function newDataFile(){
     state = { courses: [], activeCourseId: null, customTLA: pool };
     fileHandle = h; filePermOk = true; fileDirty = false;
     await idbSet("main", h);
-    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+    try{ storeLocal(); }catch(e){}
     await writeFileNow();
     refresh(); updateFileChip();
     toast("New data file saved: "+h.name+" — your activity pool was carried over");
@@ -986,7 +1037,7 @@ async function reconnectFile(){
     if(data && Array.isArray(data.courses) && JSON.stringify(data)!==JSON.stringify(state)){
       if(confirm("Load the data from \""+fileHandle.name+"\"?\n\nOK = use the file's data.\nCancel = keep the data in this browser (the file will be overwritten on the next change).")){
         adoptState(data);
-        try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+        try{ storeLocal(); }catch(e){}
         refresh();
       } else { scheduleFileSave(); }
     }
@@ -1133,7 +1184,7 @@ async function openFromDrive(){
     const m=await gdriveWithAuth(()=>GD.meta(doc.id));
     adoptState(data);
     await gdriveLink({ id:doc.id, name:m.name||doc.name, version:m.version, modifiedTime:m.modifiedTime });
-    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+    try{ storeLocal(); }catch(e){}
     refresh(); updateFileChip(); toast("Now working on the Google Drive file: "+driveFile.name);
   }catch(e){ if(!gdriveCancelled(e)) alert("Could not open from Google Drive: "+e.message); }
 }
@@ -1199,7 +1250,7 @@ async function reconnectDrive(){
     if(driveFile.version!=null && String(m.version)!==String(driveFile.version)){
       if(confirm("\""+m.name+"\" on Google Drive has changed since it was last opened here.\n\nOK = load the Drive version (replaces the data in this browser).\nCancel = keep this browser's data; the Drive file is overwritten on your next change.")){
         const data=JSON.parse(await gdriveWithAuth(()=>GD.download(driveFile.id)));
-        if(data && Array.isArray(data.courses)){ adoptState(data); try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} refresh(); driveDirty=false; }
+        if(data && Array.isArray(data.courses)){ adoptState(data); try{ storeLocal(); }catch(e){} refresh(); driveDirty=false; }
       } else driveDirty=true;
     }
     driveFile.version=m.version; driveFile.name=m.name||driveFile.name; driveConflict=false; driveRemember();
@@ -1220,7 +1271,7 @@ async function driveLoadTheirs(){
   try{ await gdriveEnsure(); const m=await gdriveWithAuth(()=>GD.meta(driveFile.id)); const data=JSON.parse(await gdriveWithAuth(()=>GD.download(driveFile.id)));
     if(!data || !Array.isArray(data.courses)) throw new Error("The Drive file is not an OBE Course Manager data file");
     adoptState(data); driveFile.version=m.version; driveDirty=false; driveConflict=false; driveRemember();
-    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} refresh(); updateFileChip(); toast("Loaded the Google Drive version"); }
+    try{ storeLocal(); }catch(e){} refresh(); updateFileChip(); toast("Loaded the Google Drive version"); }
   catch(e){ if(!gdriveCancelled(e)) alert("Could not load from Google Drive: "+e.message); }
 }
 function unlinkDrive(){
@@ -1236,18 +1287,22 @@ function updateFileChip(){
   const el = document.getElementById("fileChip");
   if(!el) return;
   if(IS_EMBED){
-    const st = embedDirty? "saving…" : "saved";
+    const st = embedConflict? "conflict" : embedDirty? "saving…" : "saved";
     const recentItems = embedRecentSemesters.map(r=>
       `<button onclick="window._fileMenuOpen=false;embedLoadFromSemester('${esc(r.courseCode)}','${esc(r.semesterCode)}','${esc(r.semesterName||r.semesterCode)}')">⬆ Load from ${esc(r.semesterName||r.semesterCode)}…</button>`
     ).join("");
-    const embedMenu = window._fileMenuOpen? `<div class="file-menu">
-        <button onclick="window._fileMenuOpen=false;saveNowShortcut()">💾 Save Now</button>
+    const conflictItems = embedConflict? `
+        <button onclick="window._fileMenuOpen=false;embedLoadSaved()">⚠ Load the saved version (discard mine)</button>
+        <button onclick="window._fileMenuOpen=false;embedKeepMine()">⚠ Keep mine — replace the saved version</button>
+        <button onclick="window._fileMenuOpen=false;exportCourse()">⬇ Download my version (JSON)</button>` : "";
+    const embedMenu = window._fileMenuOpen? `<div class="file-menu">${conflictItems}
+        ${embedConflict? "" : `<button onclick="window._fileMenuOpen=false;saveNowShortcut()">💾 Save Now</button>`}
         <button onclick="window._fileMenuOpen=false;exportCourse()">⬇ Export this course (JSON)</button>
         <label class="mi-file">⬆ Load JSON into this course…<input type="file" accept=".json" style="display:none" onchange="window._fileMenuOpen=false;embedLoadJsonFile(this)"></label>
         ${recentItems}
       </div>` : "";
     el.innerHTML = `<span class="file-wrap">
-      <button class="file-chip-btn" style="${embedDirty?"border-color:#E3A72F;color:#F6DCAB":""}" title="Changes save automatically to the OBE File Manager's Google Drive — click for more options" onclick="toggleFileMenu(event)">📁 OBE Drive · <span class="file-status">${st}</span> ▾</button>
+      <button class="file-chip-btn" style="${embedConflict?"border-color:#E06C5B;color:#F6C4BC":embedDirty?"border-color:#E3A72F;color:#F6DCAB":""}" title="${embedConflict? "This course was saved from somewhere else since this window loaded it — choose which version to keep" : "Changes save automatically to the OBE File Manager's Google Drive — click for more options"}" onclick="toggleFileMenu(event)">📁 OBE Drive · <span class="file-status">${st}</span> ▾</button>
       ${embedMenu}</span>`;
     return;
   }
@@ -1328,7 +1383,10 @@ function saveNowShortcut(){
   const ae = document.activeElement;
   if(ae && ae.blur && ["INPUT","TEXTAREA","SELECT"].includes(ae.tagName)) ae.blur(); // commit the field being edited
   save();
-  if(IS_EMBED){ clearTimeout(embedTimer); embedWriteNow(); return; }
+  if(IS_EMBED){
+    if(embedConflict){ toast("This course was saved from somewhere else — choose which version to keep in the 📁 OBE Drive menu"); return; }
+    clearTimeout(embedTimer); embedWriteNow(); return;
+  }
   if(driveFile){
     if(driveConflict){ toast("The Drive file has a conflict — choose Keep mine or Load the Drive version in the File menu"); return; }
     if(!driveTok){ reconnectDrive(); return; }
@@ -5905,26 +5963,36 @@ function importCOTable(input){
   rd.readAsText(f);
 }
 function exportCOTable(){ downloadFile("CO_table_"+(v22State().meta.code||"course").replace(/\s+/g,"_")+".csv", coRowsCSV(v22State().rows), "text/csv"); }
+/* A course's COs as rows of this table. srcId ties each row back to its CO, so a build from a
+   prefilled table (embed mode — see embedBuildV22()) keeps the CO's id and its assessment mapping;
+   the CSV ignores it. */
+function coRowsOf(c){
+  return c.cos.map(co=>{
+    const dom=(co.btDomain||"Cognitive").charAt(0);
+    const lvl = dom==="A"? (lvlTag(co.bloomA)||"").replace(/\D/g,"") : dom==="P"? (lvlTag(co.bloomP)||"").replace(/\D/g,"") : String(BLOOMS.indexOf(co.bloom)+1||"");
+    return { srcId:co.id, statement:co.statement||"", po:Object.keys(co.po||{}).filter(p=>co.po[p]>0).map(Number).sort((a,b)=>a-b), dom, lvl,
+             wk:(co.wk||[]).slice(), wp:(co.wp||[]).slice(), ea:(co.ea||[]).slice(), sdg:(co.sdg||[]).slice() };
+  });
+}
 /* The same file, from any existing course — the record of a v2.2 offering, or a finished v3 course for the committee. */
 function exportCourseCOs(){
   const c=activeCourse(); if(!c) return;
-  const rows=c.cos.map(co=>{
-    const dom=(co.btDomain||"Cognitive").charAt(0);
-    const lvl = dom==="A"? (lvlTag(co.bloomA)||"").replace(/\D/g,"") : dom==="P"? (lvlTag(co.bloomP)||"").replace(/\D/g,"") : String(BLOOMS.indexOf(co.bloom)+1||"");
-    return { statement:co.statement||"", po:Object.keys(co.po||{}).filter(p=>co.po[p]>0).map(Number).sort((a,b)=>a-b), dom, lvl,
-             wk:(co.wk||[]).slice(), wp:(co.wp||[]).slice(), ea:(co.ea||[]).slice(), sdg:(co.sdg||[]).slice() };
-  });
-  downloadFile("CO_table_"+(c.code||"course").replace(/\s+/g,"_")+"_"+(fwV3(c)?"v3":"v2.2")+".csv", coRowsCSV(rows), "text/csv");
+  downloadFile("CO_table_"+(c.code||"course").replace(/\s+/g,"_")+"_"+(fwV3(c)?"v3":"v2.2")+".csv", coRowsCSV(coRowsOf(c)), "text/csv");
   toast("CO table exported ("+(fwV3(c)?"Version 3":"Version 2.2")+")");
 }
+/* Embed mode can't start a separate course, so there the screen becomes a converter for THIS
+   offering instead, fed from its earlier offerings on the OBE Drive — see embedV22Open(). */
 function startFromV22(){
-  if(IS_EMBED){ alert("This OCM window is tied to one course from the OBE File Manager, so it can't start a separate new one here. Close it and use \"Launch OCM\" from the course you want instead."); return; }
-  window._currentTab="dashboard"; showTab("dashboard"); renderV22Start();
+  window._currentTab="dashboard"; showTab("dashboard");
+  if(IS_EMBED) embedV22Open();
+  renderV22Start();
 }
 function renderV22Start(){
   const el=document.getElementById("tab-dashboard"); if(!el) return;
   const st=v22State(), m=st.meta, v3=m.fw==="v3";
   const errs=validateCORows(st.rows, m.fw);
+  /* Code and semester belong to the OBE File Manager in embed mode — every save is filed under them. */
+  const pinned=(label,v)=>`<label class="fld">${label} <input class="di" value="${esc(v)}" disabled title="Set by the OBE File Manager — this window is that offering"></label>`;
   const rowsHtml=st.rows.map((r,i)=>`
     <tr>
       <td style="text-align:center;white-space:nowrap"><b>CO${i+1}</b></td>
@@ -5939,14 +6007,16 @@ function renderV22Start(){
       <td class="no-print"><button class="icon-btn" title="Delete this row" onclick="v22DelRow(${i})">✕</button></td>
     </tr>`).join("");
   el.innerHTML = `
-  <div class="card">
+  <div class="card" id="v22Start">
     <h2>Start from a Version 2.2 Course Outline</h2>
-    <p class="hint">Enter the course and its COs as they stand in the outline — §13 and §14 in one table, numbers only. Type them here, or download the template, fill it in a spreadsheet and import it. Nothing else from the old course is needed. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the committee rows and the Version 3 course.</p>
+    ${IS_EMBED? `<p class="hint">Convert this offering from one already on the OBE Drive. Pick it below — OCM fills the course information and the CO table (§13 and §14) from it; check both, correct anything, then build. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the committee rows and the Version 3 course — all in this offering.</p>
+    ${embedV22SourcesHtml()}`
+    : `<p class="hint">Enter the course and its COs as they stand in the outline — §13 and §14 in one table, numbers only. Type them here, or download the template, fill it in a spreadsheet and import it. Nothing else from the old course is needed. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the committee rows and the Version 3 course.</p>`}
     <div class="grid c2" style="max-width:900px">
-      <label class="fld">Course Code <input class="di" value="${esc(m.code)}" placeholder="e.g., ME 4011" onchange="v22SetMeta('code',this.value)"></label>
+      ${IS_EMBED? pinned("Course Code", m.code) : `<label class="fld">Course Code <input class="di" value="${esc(m.code)}" placeholder="e.g., ME 4011" onchange="v22SetMeta('code',this.value)"></label>`}
       <label class="fld">Course Title <input class="di" value="${esc(m.title)}" placeholder="e.g., Renewable Energy" onchange="v22SetMeta('title',this.value)"></label>
       <label class="fld">Credit Hours <input class="di" value="${esc(m.credit)}" placeholder="e.g., 3.0" onchange="v22SetMeta('credit',this.value)"></label>
-      <label class="fld">Semester / Session <input class="di" value="${esc(m.sem)}" placeholder="e.g., Fall 2025" onchange="v22SetMeta('sem',this.value)"></label>
+      ${IS_EMBED? pinned("Semester / Session", m.sem) : `<label class="fld">Semester / Session <input class="di" value="${esc(m.sem)}" placeholder="e.g., Fall 2025" onchange="v22SetMeta('sem',this.value)"></label>`}
       <label class="fld">Program <input class="di" value="${esc(m.program)}" placeholder="e.g., B.Sc. in Mechanical Engineering" onchange="v22SetMeta('program',this.value)"></label>
       <label class="fld">Section <span style="font-weight:400;color:var(--muted);font-size:11px">(leave blank if the course has none)</span> <input class="di" value="${esc(m.section)}" placeholder="e.g., A" onchange="v22SetMeta('section',this.value)"></label>
       <label class="fld">Cohort <input class="di" value="${esc(m.cohort)}" placeholder="e.g., Level 4/Term 1, Fall 2025" onchange="v22SetMeta('cohort',this.value)"></label>
@@ -5978,29 +6048,42 @@ function renderV22Start(){
     ${(()=>{ const me=v22MetaErrors(); const all=me.map(x=>"Course Information — "+x+" is empty").concat(errs);
       return all.length? `<div style="background:#fff3f1;border-left:3px solid #c0392b;padding:8px 12px;border-radius:6px;margin-top:10px;font-size:12.5px;line-height:1.5"><b>Before building:</b><br>${all.map(esc).join("<br>")}</div>`:""; })()}
     <div class="btn-row" style="margin-top:12px">
-      <button class="btn" ${(errs.length||v22MetaErrors().length)?"disabled":""} title="${(errs.length||v22MetaErrors().length)? "Complete every Course Information field and correct the CO rows first":"Build the record"}" onclick="buildV22Course()">${v3? "Add this Version 3 course →" : "Build the course record and convert →"}</button>
+      <button class="btn" ${(errs.length||v22MetaErrors().length)?"disabled":""} title="${(errs.length||v22MetaErrors().length)? "Complete every Course Information field and correct the CO rows first":"Build the record"}" onclick="buildV22Course()">${v3? (IS_EMBED? "Build this offering on Version 3 →" : "Add this Version 3 course →") : "Build the course record and convert →"}</button>
       <button class="btn secondary" onclick="renderDashboard()">Cancel</button>
     </div>
   </div>`;
+}
+/* One table row onto a CO of course c: a fresh CO, or — when an embed build starts from an offering
+   on the OBE Drive — the CO the row was read from, so its id, T&L and topic links survive and its
+   assessment items stay mapped. A PO that stays mapped keeps its strength (and its indicators); a
+   newly mapped one gets 3, as a fresh build gives every PO. Call with c.aust.fw already set. */
+function v22RowToCO(c, r, old){
+  const lv=parseInt(r.lvl,10);
+  const co=old || { id:uid() };
+  co.statement=r.statement;
+  co.btDomain = r.dom==="A"?"Affective": r.dom==="P"?"Psychomotor":"Cognitive";
+  co.bloom  = r.dom==="C"? (BLOOMS[lv-1]||"") : "";
+  co.bloomA = r.dom==="A"? (BLOOM_A[lv-1]||"") : "";
+  co.bloomP = r.dom==="P"? (BLOOM_P[lv-1]||"") : "";
+  const oldPo=co.po||{};
+  co.po={}; r.po.forEach(p=>{ co.po[p] = oldPo[p]>0? oldPo[p] : 3; });
+  if(co.pi) Object.keys(co.pi).forEach(p=>{ if(!co.po[p]) delete co.pi[p]; });   // as togglePO(): an unmapped PO drops its indicators
+  co.wk=r.wk.slice(); co.wp=r.wp.slice(); co.ea=r.ea.slice();
+  if(fwV3(c)) co.sdg=(r.sdg||[]).slice();
+  syncAttrStrings(c,co);
+  return co;
 }
 function buildV22Course(){
   const st=v22State(), m=st.meta, v3=m.fw==="v3";
   const me=v22MetaErrors();
   if(me.length){ alert("Complete the Course Information first:\n\n• "+me.join("\n• ")); return; }
   const errs=validateCORows(st.rows, m.fw); if(errs.length){ alert(errs.join("\n")); return; }
+  if(IS_EMBED){ embedBuildV22(); return; }   // one offering per window — rebuilt in place, not added
   const c=ensureAust({ id:uid(), code:m.code, title:m.title, credit:m.credit, semester:m.sem, program:m.program,
     instructor:m.inst, section:m.section, cohort:m.cohort,
     cos:[], assessments:[], students:[], marks:{}, cfg:defaultCfg() });
   c.aust.fw = v3? "v3":"v2.2";
-  st.rows.forEach(r=>{
-    const lv=parseInt(r.lvl,10);
-    const co={ id:uid(), statement:r.statement, btDomain: r.dom==="A"?"Affective": r.dom==="P"?"Psychomotor":"Cognitive",
-      bloom: r.dom==="C"? (BLOOMS[lv-1]||"") : "", bloomA: r.dom==="A"? (BLOOM_A[lv-1]||"") : "", bloomP: r.dom==="P"? (BLOOM_P[lv-1]||"") : "",
-      po:{}, wk:r.wk.slice(), wp:r.wp.slice(), ea:r.ea.slice() };
-    if(v3) co.sdg=r.sdg.slice();
-    r.po.forEach(p=>{ co.po[p]=3; });
-    syncAttrStrings(c,co); c.cos.push(co);
-  });
+  st.rows.forEach(r=>{ c.cos.push(v22RowToCO(c, r, null)); });
   c.aust.piSetId = m.piSet || (inst().defaults.piSet||"ME_Type1");
   if(v3){ delete c.aust.pis; coursePIs(c); } else { c.aust.src22=true; migPropose(c); }
   state.courses.push(c); state.activeCourseId=c.id;
@@ -6376,8 +6459,10 @@ function migAccept(){
   const c=activeCourse(); if(!c) return; const m=migOf(c);
   const acc=c.cos.filter(co=>(m.rows[co.id]||{}).accept);
   if(!acc.length){ toast("No CO is accepted"); return; }
-  const eff=(comodOf(c).effectiveFrom)||nextSemesterOf(c.semester)||"";
-  if(!confirm(`Start the Version 3 course from ${acc.length} accepted CO${acc.length>1?"s":""}?\n\nA new course is created on Framework Version 3 with the accepted mappings, attributes and SDG claims. This Version 2.2 record is kept unchanged as the Existing side of the modification form.\n\nSemester of the new course: ${eff||"(set it in Course Info)"}`)) return;
+  const eff=IS_EMBED? embedSemesterName : ((comodOf(c).effectiveFrom)||nextSemesterOf(c.semester)||"");
+  if(!confirm(IS_EMBED
+      ? `Convert this offering (${embedSemesterName}) to Version 3 from ${acc.length} accepted CO${acc.length>1?"s":""}?\n\nThis window is one offering, so the Version 3 course replaces the Version 2.2 record here rather than starting beside it: the accepted mappings, attributes and SDG claims take the place of the current COs; students, marks and assessments stay.\n\nThe CO Modification Request Form is drafted from this Version 2.2 record and goes with it — print it from Documents first if the committee still needs it.`
+      : `Start the Version 3 course from ${acc.length} accepted CO${acc.length>1?"s":""}?\n\nA new course is created on Framework Version 3 with the accepted mappings, attributes and SDG claims. This Version 2.2 record is kept unchanged as the Existing side of the modification form.\n\nSemester of the new course: ${eff||"(set it in Course Info)"}`)) return;
   const n=ensureAust(JSON.parse(JSON.stringify(c)));
   n.id=uid(); n.semester=eff; n.students=[]; n.marks={};
   n.aust.fw="v3"; n.aust.src22=false; delete n.aust.mig; n.aust.comod={rows:[],effectiveFrom:""};
@@ -6398,6 +6483,7 @@ function migAccept(){
     k.modStatement=""; k.modPO=""; k.modBloom="";
     syncAttrStrings(n,k); return k;
   });
+  if(IS_EMBED){ embedAcceptV3(c, n, acc.length); return; }
   c.aust.migratedTo=n.id;
   const hadRows=(comodOf(c).rows||[]).some(x=>x.mig);
   if(!hadRows){ migDraftComod(); }        /* the committee still needs the form; draft it now if it was skipped */
@@ -9160,7 +9246,18 @@ function toggleGuide(tab){
    Google Drive or the File System Access API. The Documents tab's
    "💾 Save to OBE Drive" buttons post {type:"OCM_SAVE_DOCS", docs:[...]}
    with clean HTML per document — the server converts it to PDF
-   (Utilities.newBlob().getAs() in Code.gs), not a client-side screenshot. */
+   (Utilities.newBlob().getAs() in Code.gs), not a client-side screenshot.
+   Each OCM_SAVE_JSON carries a seq (echoed in its result) and, for "Keep
+   mine", force:true; a result may say conflict:true (the course was saved
+   elsewhere since this window loaded it — see embedEnterConflict()), and
+   {type:"OCM_RELOAD"} asks for the saved version as a fresh OCM_INIT. The
+   parent's × sends {type:"OCM_FLUSH"}; the reply {type:"OCM_FLUSHED"} comes
+   after any pending save has been posted.
+   "Start from a Version 2.2 Course Outline" posts
+   {type:"OCM_FETCH_CONVERT_SOURCES"}; the parent answers
+   {type:"OCM_CONVERT_SOURCES", sources:[{semesterCode, semesterName,
+   courseCode, json}], error?} — earlier offerings, newest first, students
+   and marks stripped (see embedV22Open()). */
 const EMBED_QS       = new URLSearchParams(location.search);
 const IS_EMBED        = window.self !== window.top && EMBED_QS.get("embed") === "1";
 const embedCourseCode = EMBED_QS.get("course")   || "";
@@ -9170,6 +9267,12 @@ const embedSemesterCode = EMBED_QS.get("semester") || "";
 const embedSemesterName = (m=>m? (m[1]==="F"? "Fall" : "Spring")+" "+m[2] : embedSemesterCode)(/^([SF])(\d{2})$/.exec(embedSemesterCode));
 const embedTitle      = EMBED_QS.get("title")    || "";
 let embedDirty = false, embedTimer = null, embedReady = false, embedRecentSemesters = [];
+// embedConflict: the OBE Drive refused the last save because the course was
+// saved from somewhere else after this window loaded it (a co-teacher, another
+// tab, the head's §7.1 comment). Autosave stops until the faculty member picks
+// which version to keep — see embedEnterConflict(). embedSeq numbers each save,
+// so only the newest one's result decides the "saved" state.
+let embedConflict = false, embedSeq = 0;
 // Stamped onto the footer of every key document saved back to the OBE File
 // Manager (see embedSignoffFooterHtml()) — set from OCM_INIT below.
 let embedPreparerName = "", embedCoordinatorName = "", embedHeadName = "";
@@ -9201,19 +9304,26 @@ let embedCoordApprovedDateStr = "", embedHeadApprovedDateStr = "";
 // whether that document needs the "electronically generated and signed"
 // notice appended.
 let embedAnySignatureRendered = false;
+// The OBE File Manager launches OCM for ME courses only, so a course started
+// here reports against AUST ME's PO Indicators — pre-selected regardless of
+// this browser's own default (inst().defaults.piSet, shared with the
+// standalone app) or the set an earlier offering used. Still changeable.
+const EMBED_PI_SET = "ME_Type1";
 
 function embedFreshCourse(){
   return ensureAust({
     id: embedCourseCode + "_" + embedSemesterCode, code: embedCourseCode, title: embedTitle, credit: "",
     semester: embedSemesterName, program: "", instructor: "", section: "",
     cos: [], assessments: [], students: [], marks: {}, cfg: defaultCfg(),
+    aust: { piSetId: EMBED_PI_SET },
   });
 }
 function scheduleEmbedSave(){
   if(!embedReady) return;
-  embedDirty = true; updateFileChip();
-  clearTimeout(embedTimer);
-  embedTimer = setTimeout(embedWriteNow, 1500);
+  embedDirty = true;
+  clearTimeout(embedTimer); embedTimer = null;
+  if(!embedConflict) embedTimer = setTimeout(embedWriteNow, 1500);   // in a conflict nothing is sent until the choice is made
+  updateFileChip();
 }
 /* Apps Script wraps framed HtmlService content in its own extra sandbox
    iframe, so window.parent from in here may be that Google-controlled
@@ -9229,17 +9339,42 @@ function embedPostToParent(msg){
     try{ w.postMessage(msg, "*"); }catch(e){}
   }
 }
-function embedWriteNow(){
+/* force = "Keep mine": the save replaces whatever the OBE Drive holds (see embedKeepMine()). */
+function embedWriteNow(force){
+  clearTimeout(embedTimer); embedTimer = null;
+  if(embedConflict && force!==true) return;
   const c = activeCourse(); if(!c) return;
-  embedPostToParent({ type:"OCM_SAVE_JSON", json: JSON.stringify(c) });
+  embedSeq++;
+  embedPostToParent({ type:"OCM_SAVE_JSON", json: JSON.stringify(c), seq: embedSeq, force: force===true });
+}
+/* The save was refused: the course on the OBE Drive moved on after this window loaded it. Stop
+   autosaving — another attempt would be refused the same way — and let the faculty member choose. */
+function embedEnterConflict(savedAt){
+  const first = !embedConflict;
+  embedConflict = true; embedDirty = true;
+  clearTimeout(embedTimer); embedTimer = null;
+  updateFileChip();
+  if(!first) return;
+  const when = savedAt? new Date(savedAt).toLocaleString([], { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }) : "";
+  alert(`This course was saved from somewhere else${when? " ("+when+")" : ""} after this window loaded it — for example by a co-teacher, by you in another tab, or by the Department Head's comment in §7.1 of the Course Report.\n\nAutosave has stopped here, so neither version is lost. Choose what to keep from 📁 OBE Drive ▾:\n\n• Load the saved version — this window's changes are discarded (download them first if you need them)\n• Keep mine — this window's version replaces the saved one`);
+}
+function embedKeepMine(){
+  if(!confirm("Replace the version saved on the OBE Drive with this window's version?\n\nWhatever was saved from elsewhere since this window loaded the course is lost.")) return;
+  embedConflict = false; embedDirty = true; updateFileChip();
+  embedWriteNow(true);
+}
+function embedLoadSaved(){
+  if(!confirm("Load the version saved on the OBE Drive?\n\nThis window's unsaved changes are discarded — use \"Download my version\" first if you need them.")) return;
+  embedPostToParent({ type:"OCM_RELOAD" });
 }
 function embedInit(){
   document.title = "OBE Course Manager" + (embedCourseCode? " — " + embedCourseCode : "");
   // Embed mode always represents exactly the one launch course (see
   // OCM_INIT below) — hide the always-visible ways to add/switch away
-  // from it. openNewCourse()/deleteCourse()/switchCourse()/startFromV22()
-  // are also guarded directly (belt-and-braces for any other entry point
-  // into them, e.g. from the Dashboard/Course tabs).
+  // from it. openNewCourse()/deleteCourse()/switchCourse() are also guarded
+  // directly (belt-and-braces for any other entry point into them, e.g.
+  // from the Dashboard/Course tabs); startFromV22() instead becomes a
+  // converter for this one course (see embedV22Open()).
   const courseSelectEl = document.getElementById("courseSelect");
   if(courseSelectEl) courseSelectEl.style.display = "none";
   const newCourseBtn = document.querySelector('.header-right button[onclick="openNewCourse()"]');
@@ -9284,6 +9419,204 @@ function embedCourseId(){ return embedCourseCode + "_" + embedSemesterCode; }
 function embedLoadFromSemester(courseCode, semesterCode, semesterName){
   if(!confirm(`Replace this course's data with a new-semester copy of your ${semesterName} offering?\n\n${NEW_SEMESTER_KEPT_CLEARED}\n\nIts course code/semester will be kept as ${embedCourseCode} / ${embedSemesterName} regardless. This cannot be undone.`)) return;
   embedPostToParent({ type:"OCM_FETCH_PREV", courseCode, semesterCode });
+}
+
+/* ---- "Start from a Version 2.2 Course Outline" as a converter ----
+   Standalone, that screen starts a NEW course from a Word outline. This window is one offering
+   whose earlier offerings are already on the OBE Drive as OCM JSON, so here the screen offers
+   those as sources: newest first, one suggested and loaded straight into the identity block and
+   the CO table. Build then makes THIS offering a new-semester copy of the chosen source (as
+   "Load from <semester>" does) carrying the table's COs — each keeps its source CO's id, so
+   assessment items stay mapped — ready to convert; migAccept() later turns that same record into
+   the Version 3 course in place (embedAcceptV3()). The sources arrive in one OCM_CONVERT_SOURCES
+   reply; a parent too old to answer just leaves the table to be typed or imported. */
+let embedV22Timer = null;
+const V22_PREFILL_KEYS = ["code","sem","title","credit","program","section","cohort","inst"];
+function embedV22Open(){
+  const st = v22State();
+  if(!st.embed){
+    st.embed = { srcs:[], status:"", pick:null, base:null };
+    st.prefilled = {};
+    v22Prefill(embedV22BaseMeta());
+    if(piSet(EMBED_PI_SET)) st.meta.piSet = EMBED_PI_SET;   // AUST ME, pre-selected — see EMBED_PI_SET
+    /* This offering itself, when it already holds Version 2.2 COs (carried forward earlier, say) —
+       converting those in place keeps everything already entered for this semester. */
+    const c = activeCourse();
+    if(c && c.cos.length && !fwV3(c)) st.embed.srcs.push({ key:"current", label:"This offering ("+(c.semester||embedSemesterName)+")", current:true });
+    st.rowsSig = JSON.stringify(st.rows);
+    const sug = embedV22Suggested();
+    if(sug && v22RowsPristine()) v22ApplySource(sug.key, true);
+  }
+  if(st.embed.status!=="loading" && st.embed.status!=="done") embedV22Fetch();
+}
+function embedV22Fetch(){
+  const e = v22State().embed; if(!e) return;
+  e.status = "loading";
+  clearTimeout(embedV22Timer);
+  embedV22Timer = setTimeout(()=>{
+    const x = window._v22 && window._v22.embed;
+    if(x && x.status==="loading"){ x.status = "error"; v22Rerender(); }
+  }, 30000);
+  embedPostToParent({ type:"OCM_FETCH_CONVERT_SOURCES" });
+}
+function embedV22OnSources(msg){
+  const st = window._v22, e = st && st.embed;
+  if(!e || e.status!=="loading") return;
+  clearTimeout(embedV22Timer);
+  if(msg.error){ e.status = "error"; v22Rerender(); return; }
+  e.srcs = e.srcs.filter(s=>s.current);   // a retry replaces the earlier list
+  (msg.sources||[]).forEach(s=>{
+    let c = null; try{ c = JSON.parse(s.json); }catch(err){}
+    if(!c || typeof c!=="object" || !Array.isArray(c.cos)) return;
+    ensureAust(c);
+    const sem = String(s.semesterCode||"").replace(/[^A-Za-z0-9_-]/g,"");
+    e.srcs.push({ key:"prev:"+sem, label:String(s.semesterName||sem), course:c });
+  });
+  e.status = "done";
+  const sug = embedV22Suggested();
+  if(!e.pick && sug && v22RowsPristine()) v22ApplySource(sug.key, true);
+  v22Rerender();
+}
+function v22Rerender(){ if(document.getElementById("v22Start")) renderV22Start(); }
+/* What the identity block holds before any source: the File Manager's code and semester, and
+   whatever this offering already says — a source only fills what is still blank. */
+function embedV22BaseMeta(){
+  const c = activeCourse() || {};
+  return { code:embedCourseCode, sem:embedSemesterName, title:c.title||embedTitle, credit:c.credit||"", program:c.program||"",
+           section:c.section||"", cohort:c.cohort||"", inst:c.instructor||embedPreparerName||"" };
+}
+/* An earlier offering's cohort names its own term ("Level 4/Term 1, Fall 2025"); carried into this
+   offering it names this one, in the same style ("…, Spring 2026"). Left alone if it names no term. */
+function embedCohortForThisSemester(s){
+  const m = /^([SF])(\d{2})$/.exec(embedSemesterCode); if(!m) return String(s||"");
+  const term = m[1]==="F"? "Fall" : "Spring";
+  return String(s||"").replace(/\b(spring|summer|fall)(\s*[,']?\s*)(\d{4}|\d{2})(?!\d)/i, (_,t,sep,y)=> term+sep+(y.length===4? "20"+m[2] : m[2]));
+}
+/* Fills a field only if it is blank or still holds the previous prefill — a value typed over it stays. */
+function v22Prefill(vals){
+  const st = v22State(), m = st.meta, p = st.prefilled || (st.prefilled = {});
+  V22_PREFILL_KEYS.forEach(k=>{
+    const v = String(vals[k]==null? "" : vals[k]).trim();
+    if(!String(m[k]||"").trim() || m[k]===p[k]){ m[k] = v; p[k] = v; }
+  });
+  m.code = embedCourseCode; m.sem = embedSemesterName;   // pinned, whatever was typed or prefilled
+}
+/* This offering, if it holds Version 2.2 COs; otherwise the most recent earlier offering with COs. */
+function embedV22Suggested(){
+  const e = v22State().embed; if(!e) return null;
+  return e.srcs.find(s=>s.current) || e.srcs.find(s=>!s.current && s.course.cos.length) || null;
+}
+function v22RowBlank(r){ return !r.statement && !r.po.length && !r.lvl && !r.wk.length && !r.wp.length && !r.ea.length && !(r.sdg||[]).length; }
+function v22RowsPristine(){ const st = v22State(); return JSON.stringify(st.rows)===st.rowsSig || st.rows.every(v22RowBlank); }
+function v22PickSource(key){ v22ApplySource(key, false); renderV22Start(); }
+function v22ApplySource(key, auto){
+  const st = v22State(), e = st.embed; if(!e) return;
+  if(!auto && key===e.pick) return;
+  const s = key==="blank"? null : e.srcs.find(x=>x.key===key);
+  if(key!=="blank" && !s) return;
+  if(!auto && !v22RowsPristine() && !confirm(`Replace the CO rows in the table with ${s? "the COs of "+s.label : "empty rows"}? Your edits to the table are lost.`)) return;
+  let base = null;
+  if(s && s.current) base = ensureAust(JSON.parse(JSON.stringify(activeCourse())));
+  else if(s){
+    base = ensureAust(JSON.parse(JSON.stringify(s.course)));
+    resetForNewSemester(base);
+    offerApprovedComod(base);   // as "Load from <semester>" — so the table shows the COs as approved
+  }
+  e.pick = key; e.base = (s && !s.current)? base : null;   // this offering is re-read at build time, never cached
+  const vals = embedV22BaseMeta();
+  if(base){
+    ["title","credit","program","section"].forEach(k=>{ if(!vals[k]) vals[k] = base[k]||""; });
+    if(!vals.cohort) vals.cohort = s.current? (base.cohort||"") : embedCohortForThisSemester(base.cohort);
+    if(!vals.inst) vals.inst = base.instructor||"";
+    st.meta.fw = fwV3(base)? "v3" : "v2.2";
+    /* The indicator set is left as it is — AUST ME, pre-selected at open, or whatever was chosen since. */
+  }
+  v22Prefill(vals);
+  st.rows = base && base.cos.length? coRowsOf(base) : [v22BlankRow(),v22BlankRow(),v22BlankRow()];
+  st.rowsSig = JSON.stringify(st.rows);
+}
+function embedV22SourcesHtml(){
+  const e = v22State().embed; if(!e) return "";
+  const sug = embedV22Suggested();
+  const tile = (key, title, sub) => `<button class="btn ${e.pick===key? "" : "secondary"} small" style="text-align:left;line-height:1.35;padding:6px 12px" onclick="v22PickSource('${key}')">${e.pick===key? "●" : "○"} <b>${esc(title)}</b>${sub? `<br><span style="font-weight:400;font-size:11px">${sub}</span>` : ""}</button>`;
+  const tiles = e.srcs.map(s=>{
+    const c = s.current? activeCourse() : s.course;
+    const n = c? c.cos.length : 0;
+    const sub = [fwV3(c)? "Version 3" : "Version 2.2", n+" CO"+(n===1?"":"s"), c && c.instructor? esc(c.instructor) : ""].filter(Boolean).join(" · ")
+              + (sug && sug.key===s.key? " · <b>suggested</b>" : "");
+    return tile(s.key, s.label, sub);
+  }).join("") + tile("blank", "Start blank", "type the table or import it");
+  const status = e.status==="loading"? `<span style="color:var(--muted)">Looking for earlier offerings on the OBE Drive…</span>`
+    : e.status==="error"? `<span style="color:#c0392b">Couldn't load the earlier offerings from the OBE Drive.</span> <button class="btn secondary small" onclick="embedV22Fetch();renderV22Start()">Try again</button>`
+    : !e.srcs.some(s=>!s.current)? `<span style="color:var(--muted)">No earlier offering of this course from the last few semesters has OCM data on the OBE Drive.</span>` : "";
+  const why = !sug? ""
+    : sug.current? `Suggested: <b>${esc(sug.label)}</b> — it already holds Version 2.2 COs, so they convert in place and everything else entered this semester stays.`
+    : fwV3(sug.course)? `Suggested: <b>${esc(sug.label)}</b>, the most recent offering with COs — it is already on Version 3, so there is nothing to convert; the table is read as a Version 3 outline.`
+    : `Suggested: <b>${esc(sug.label)}</b> — the most recent offering with COs, still on Version 2.2.`;
+  const s = e.srcs.find(x=>x.key===e.pick);
+  const what = !s? (e.pick==="blank"? "Build replaces this offering's COs with the rows typed below; students, marks and assessments stay." : "")
+    : s.current? "Build rewrites this offering's COs from the table; students, marks and assessments stay."
+    : `Build makes this offering a new-semester copy of ${esc(s.label)} with the COs in the table — the same carry-forward as 📁 OBE Drive ▾ → Load from: its plan, assessments and CQI actions come across; students, marks and per-offering notes start empty.`;
+  return `<div style="background:#f4faf8;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:6px 0 12px">
+      <div style="font-weight:700;color:var(--primary-dark);margin-bottom:6px">Prefill from</div>
+      <div class="btn-row" style="margin:0;flex-wrap:wrap">${tiles}</div>
+      ${status? `<p style="font-size:12px;margin:8px 0 0">${status}</p>` : ""}
+      ${why? `<p style="font-size:12px;margin:8px 0 0;line-height:1.5">${why}</p>` : ""}
+      ${what? `<p style="font-size:12px;margin:4px 0 0;line-height:1.5;color:var(--muted)">${what}</p>` : ""}
+    </div>`;
+}
+function embedBuildV22(){
+  const st = v22State(), m = st.meta, v3 = m.fw==="v3", e = st.embed || {};
+  const cur = activeCourse();
+  const s = e.pick && e.pick!=="blank"? (e.srcs||[]).find(x=>x.key===e.pick) : null;
+  const fromPrev = !!(s && !s.current && e.base);
+  /* A previous offering starts from the copy the table was read from; otherwise this offering
+     itself, read now (not at pick time), so nothing entered since is lost. */
+  const base = fromPrev? e.base : (cur || embedFreshCourse());
+  const keep = new Set(st.rows.map(r=>r.srcId).filter(id=>id && base.cos.some(co=>co.id===id)));
+  let q = "";
+  if(fromPrev){
+    if(cur && (cur.cos.length || cur.assessments.length || cur.students.length))
+      q = `Replace this course's data with a new-semester copy of your ${s.label} offering, its COs taken from this table?\n\n${NEW_SEMESTER_KEPT_CLEARED}\n\nIts course code/semester will be kept as ${embedCourseCode} / ${embedSemesterName}. This cannot be undone.`;
+  } else if(cur && cur.cos.length){
+    const dropped = cur.cos.filter(co=>!keep.has(co.id)).length;
+    q = `Rebuild this course's COs from the ${st.rows.length} row${st.rows.length===1?"":"s"} in this table?`
+      + (dropped? `\n\n${dropped} existing CO${dropped===1?" is":"s are"} not in the table and will be removed — assessment items mapped to ${dropped===1?"it":"them"} become unmapped.` : "")
+      + (cur.aust && cur.aust.mig? "\n\nThe conversion worksheet starts afresh." : "")
+      + "\n\nStudents, marks and assessments are kept.";
+  }
+  if(q && !confirm(q)) return;
+  const n = ensureAust(JSON.parse(JSON.stringify(base)));
+  n.id = (cur && cur.id) || embedCourseId();
+  n.code = embedCourseCode; n.semester = embedSemesterName;
+  n.title = m.title; n.credit = m.credit; n.program = m.program; n.instructor = m.inst; n.section = m.section; n.cohort = m.cohort;
+  const sameSet = fwV3(n) && courseSetId(n)===m.piSet;
+  n.aust.fw = v3? "v3" : "v2.2";
+  const old = {}; n.cos.forEach(co=>{ if(keep.has(co.id)) old[co.id] = co; });
+  n.cos = st.rows.map(r=>{ const o = r.srcId && old[r.srcId]; if(o) delete old[r.srcId]; return v22RowToCO(n, r, o||null); });
+  n.aust.piSetId = m.piSet || (inst().defaults.piSet||"ME_Type1");
+  delete n.aust.mig;   // the worksheet is drafted afresh from the rows just built
+  /* Indicators are ticked by position, so a different set would point old ticks at other statements — cleared, as applyPISet() does. */
+  if(v3){ n.aust.src22 = false; if(!sameSet){ delete n.aust.pis; n.cos.forEach(co=>{ co.pi = {}; }); } coursePIs(n); }
+  else{
+    n.aust.src22 = true;
+    const cm = comodOf(n); if(!cm.effectiveFrom) cm.effectiveFrom = embedSemesterName;   // the move takes effect in this offering
+  }
+  state.courses = [n]; state.activeCourseId = n.id;
+  if(!v3) migPropose(n);
+  window._v22 = null;
+  save(); refresh(); showTab("cos");
+  toast(n.cos.length+" CO"+(n.cos.length>1?"s":"")+(v3? " set on Version 3" : " recorded — now convert them")+(fromPrev? " (from "+s.label+")" : ""));
+}
+/* migAccept() in embed mode: the Version 3 course takes this offering's place instead of being
+   added beside it — same id, code and semester, and this offering's students and marks. */
+function embedAcceptV3(c, n, count){
+  n.id = c.id; n.code = embedCourseCode; n.semester = embedSemesterName;
+  n.students = c.students; n.marks = c.marks;
+  delete n.aust.migratedFrom;
+  state.courses = [n]; state.activeCourseId = n.id;
+  save(); refresh(); showTab("cos");
+  toast("Converted to Version 3 — "+count+" CO"+(count>1?"s":"")+" carried across.");
 }
 /* Maps the six "Key Documents" to the OBE File Manager's numbered folders
    (see OBE_FOLDERS in Code.gs) — kept as one small table so it's easy to
@@ -9531,6 +9864,7 @@ window.addEventListener("message", function(event){
     state.courses = [course];
     state.activeCourseId = course.id;
     embedReady = true; embedDirty = false;
+    embedConflict = false; clearTimeout(embedTimer); embedTimer = null;   // also the "Load the saved version" restart (OCM_RELOAD)
     embedRecentSemesters = msg.recentSemesters || [];
     embedPreparerName    = msg.preparerName    || "";
     embedCoordinatorName = msg.coordinatorName || "";
@@ -9553,8 +9887,12 @@ window.addEventListener("message", function(event){
     } else {
       showTab("course");
     }
+  } else if(msg.type === "OCM_SAVE_JSON_RESULT" && msg.conflict){
+    embedEnterConflict(msg.savedAt);
+  } else if(msg.type === "OCM_SAVE_JSON_RESULT" && msg.seq!==undefined && msg.seq!==embedSeq){
+    // An older save's result — a newer one is already on its way, and its result decides.
   } else if(msg.type === "OCM_SAVE_JSON_RESULT" || msg.type === "OCM_SAVE_DOCS_RESULT"){
-    if(msg.type === "OCM_SAVE_JSON_RESULT") { embedDirty = !msg.success; updateFileChip(); }
+    if(msg.type === "OCM_SAVE_JSON_RESULT") { embedDirty = !msg.success || !!embedTimer; updateFileChip(); }
     if(msg.type === "OCM_SAVE_DOCS_RESULT"){
       // embedSaveDoc() only resets its own button on a CLIENT-side failure
       // (e.g. PDF generation throwing) — this is the other half, for the
@@ -9569,7 +9907,17 @@ window.addEventListener("message", function(event){
         if(r.success) setTimeout(()=>{ if(document.body.contains(btn)) btn.textContent="💾 Save to OBE Drive"; }, 2000);
       });
     }
-    toast(msg.success? "Saved to OBE Drive" : "Save to OBE Drive failed");
+    toast(msg.success? "Saved to OBE Drive" : "Save to OBE Drive failed"+(msg.error? " — "+msg.error : ""));
+  } else if(msg.type === "OCM_FLUSH"){
+    // The OBE File Manager is closing this window (its ×): hand over anything still waiting on the
+    // 1.5 s autosave — or a save that failed — now, then confirm. In a conflict nothing is sent: the
+    // parent sees that and keeps the window open.
+    if(embedReady && !embedConflict && (embedTimer || embedDirty)) embedWriteNow();
+    embedPostToParent({ type:"OCM_FLUSHED", conflict: embedConflict });
+  } else if(msg.type === "OCM_RELOAD_RESULT"){
+    if(!msg.success) toast("Couldn't load the saved version from the OBE Drive — try again");
+  } else if(msg.type === "OCM_CONVERT_SOURCES"){
+    embedV22OnSources(msg);
   } else if(msg.type === "OCM_FETCH_PREV_RESULT"){
     const ref = embedRecentSemesters.find(r=>r.semesterCode===msg.semesterCode);
     const label = (ref && ref.semesterName) || msg.semesterCode;
@@ -9600,6 +9948,7 @@ if(IS_EMBED){
   if(state.courses.length && !activeCourse()) state.activeCourseId = state.courses[0].id;
   renderCourseSelect();
   showTab("dashboard");
+  if(embedLeftoversRemoved) toast(`Removed ${embedLeftoversRemoved} leftover cop${embedLeftoversRemoved===1?"y":"ies"} of an OBE File Manager course from this browser — ${embedLeftoversRemoved===1?"its":"their"} data is on the OBE Drive`);
   try{ const df=JSON.parse(localStorage.getItem(DRIVE_KEY)||"null"); if(df && df.id){ driveFile=df; driveTok=null; } }catch(e){}
   if(FS_OK){
     idbGet("main").then(h=>{
