@@ -203,6 +203,10 @@ footer{border-top:1px solid var(--border);color:var(--muted);font-size:12.5px;te
 .pg-scale input{width:70px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;color:var(--text);background:#fff}
 .doc-space{display:block}
 .doc-space-ctl{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--muted);border-top:1px dashed #9ab;margin:2px 0;padding:2px 0}
+/* Page layout editor on: show the sheet as it will be exported — screen-only parts (.no-print: the
+   "+ Add Method" / CSV buttons, ✕ delete cells, hints) are left out of every export, so they'd only
+   push the page lines out of true. The editor's own controls and lines stay. */
+.report-sheet.pg-on .no-print:not(.doc-space-ctl):not(.pg-guide){display:none !important}
 .doc-space-ctl button{font-size:11px;padding:0 6px;border:1px solid var(--border);background:#fff;border-radius:4px;cursor:pointer}
 .doc-space-ctl button:disabled{opacity:.4;cursor:default}
 .pg-guide{position:absolute;left:0;right:0;border-top:2px dashed #c0392b;pointer-events:none;z-index:5}
@@ -500,6 +504,16 @@ function syncAttrStrings(c, co){
 }
 /* v3 PO ↔ WK citations (from the official PO statements) — for the soft consistency hint. */
 const PO_WK_V3 = {1:[1,2,3,4],2:[1,2,3,4],3:[5],4:[8],5:[2,6],6:[1,5,7],7:[9],8:[9],11:[8]};
+/* The WKs an indicator's own text cites — "(WK1, WK2)", or a run such as "WK1–WK4". A PO statement
+   cites all its WKs, but each indicator covers only part of its PO (AUST ME: 1a → WK1, WK2; 1b → WK3;
+   2a → none), so once a CO's indicators are ticked, these — not the whole PO's — are what it calls for. */
+function piCitedWKs(txt){
+  const out = new Set();
+  String(txt||"")
+    .replace(/WK\s*(\d)\s*(?:–|—|-|to)\s*(?:WK\s*)?(\d)/gi, (_,a,b)=>{ for(let k=+a; k<=+b; k++) out.add(k); return " "; })
+    .replace(/WK\s*(\d)/gi, (_,a)=>{ out.add(+a); return " "; });
+  return [...out].filter(k=>k>=1 && k<=9).sort((a,b)=>a-b);
+}
 function fwV3(c){ return !!(c && c.aust && c.aust.fw === "v3"); }
 function poInfo(c, n){ return fwV3(c)? PO_INFO_V3[n] : PO_INFO[n]; }
 const PO_PI_ME_T1 = {
@@ -2083,6 +2097,23 @@ function vagueVerbWarn(co){
   if(!w) return "";
   return `<p style="font-size:11.5px;color:#c0392b;font-weight:600;margin:4px 0 0;line-height:1.45">⚠ <b>“${w.v}”</b> describes an internal mental state, not an observable performance — ${w.why}. Prefer an observable verb such as <i>${w.alt}</i>, then state the content, conditions and expected standard. A useful test: can students produce something observable that demonstrates this outcome? ${typeof refCite==="function"? refCite([5,17,18,19]) : ""}</p>`;
 }
+/* The Course Outcomes table's PO column. On Framework v3 each mapped PO carries the indicators ticked
+   for it (PO1 · 1a, 1c), their statements on hover; a PO with none ticked shows "—", so a gap is
+   visible without opening the PO Indicators card. v2.2 has no indicators — plain POs, as before. */
+function coPOBadges(c, co){
+  const mapped = Object.entries(co.po||{}).filter(([,v])=>v>0).map(([p])=>+p).sort((a,b)=>a-b);
+  if(!mapped.length) return '<span class="badge grey">unmapped</span>';
+  const v3 = fwV3(c), pis = v3? coursePIs(c) : null;
+  return mapped.map(p=>{
+    const box = "white-space:nowrap;display:inline-block;margin:1px 0";
+    if(!v3) return `<span class="badge blue" style="${box}" title="${esc(poInfo(c,p))}">PO${p}</span>`;
+    const ks = Array.isArray((co.pi||{})[p])? co.pi[p].filter(k=>(pis[p]||[])[k]!==undefined) : [];
+    const tip = "PO"+p+" "+poInfo(c,p) + "\n" + (ks.length
+      ? ks.map(k=>piLabel(p,k)+" — "+pis[p][k]).join("\n")
+      : "No indicator ticked for this PO — tick one in the PO Indicators card below");
+    return `<span class="badge blue" style="${box}" title="${esc(tip)}">PO${p} · ${ks.length? ks.map(k=>piLabel(p,k)).join(", ") : '<span style="opacity:.55">—</span>'}</span>`;
+  }).join(" ");
+}
 function renderCOs(){
   const el = document.getElementById("tab-cos");
   const c = activeCourse();
@@ -2100,7 +2131,7 @@ function renderCOs(){
         ${o.field==="bloom"? "" : `<option value="">—</option>`}
         ${o.list.map(b=>`<option ${o.val===b?"selected":""}>${b}</option>`).join("")}
       </select></td>
-      <td style="white-space:nowrap">${Object.entries(co.po||{}).filter(([,v])=>v>0).map(([p])=>`<span class="badge blue">PO${p}</span>`).join(" ")||'<span class="badge grey">unmapped</span>'}</td>
+      <td style="min-width:110px">${coPOBadges(c, co)}</td>
       <td><button class="icon-btn" title="Delete CO" onclick="deleteCO('${co.id}')">✕</button></td>
     </tr>`;}).join("");
   const mapHeader = Array.from({length:N_PO},(_,i)=>`<th class="map-cell" title="${esc(poInfo(c,i+1))}">PO${i+1}</th>`).join("");
@@ -2119,7 +2150,7 @@ function renderCOs(){
     <p class="hint">Write measurable CO statements using observable action verbs, choose the Bloom's Taxonomy (BT) Domain, and set the matching Level. A statement opening with a non-measurable verb (know, understand, appreciate, be aware of…) triggers a warning with observable alternatives. Edits save automatically.</p>
     <div class="btn-row no-print" style="margin:0 0 8px"><button class="btn secondary small" onclick="exportCourseCOs()" title="One row per CO — statement, PO, domain and level, WK/WP/EA and SDG numbers — the same columns as the Start from a Version 2.2 Course Outline template">⬇ Export CO table (CSV)</button></div>
     <div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>#</th><th style="min-width:300px">CO Statement</th><th>BT Domain</th><th>Level</th><th>Mapped POs</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th style="min-width:300px">CO Statement</th><th>BT Domain</th><th>Level</th><th>${fwV3(c)? `Mapped POs <span style="font-weight:400" title="The PO Indicators ticked for each mapped PO — set them in the PO Indicators card below">· Indicators</span>` : "Mapped POs"}</th><th></th></tr></thead>
       <tbody>${coRows || `<tr><td colspan="6" class="empty">No COs yet — add your first CO below.</td></tr>`}</tbody>
     </table></div>
     <div class="btn-row"><button class="btn" onclick="addCO()">+ Add CO</button></div>
@@ -2213,6 +2244,8 @@ function attrMapCard(c){
   if(!c.cos.length) return "";
   const v3 = fwV3(c);
   const D = { wk: attrDef(c,'wk'), wp: attrDef(c,'wp'), ea: attrDef(c,'ea') };
+  const pis = v3? coursePIs(c) : {};
+  const usesPIs = v3 && c.cos.some(co=>Object.values(co.pi||{}).some(a=>Array.isArray(a) && a.length));   // see the WK hint below
   const tagged = c.cos.filter(co=>['wk','wp','ea'].some(g=>Array.isArray(co[g])&&co[g].length)).length;
   const nGaps = (typeof cepGaps==="function")? cepGaps(c).length : 0;
   const gapBadge = nGaps? ` <span class="badge amber" title="Item-level evidence suggests attributes this table does not claim — see CQI → Outcome Quality &amp; Coverage Gaps" onclick="event.stopPropagation();showTab('cqi')" style="cursor:pointer">${nGaps} coverage finding(s) — see CQI</span>` : "";
@@ -2234,12 +2267,25 @@ function attrMapCard(c){
     const hints=[];
     if(Array.isArray(co.wp) && co.wp.some(k=>k>=2) && !co.wp.includes(1))
       hints.push(`${D.wp.pre}2–${D.wp.pre}${D.wp.max} are ticked without ${D.wp.pre}1 — complexity requires ${D.wp.pre}1 (in-depth, first-principles knowledge) plus one or more of the others.`);
-    if(v3){
-      const mapped = Object.entries(co.po||{}).filter(([,v])=>v>0).map(([p])=>+p);
-      const expect = [...new Set(mapped.flatMap(p=>PO_WK_V3[p]||[]))];
-      const missing = expect.filter(k=>!(Array.isArray(co.wk)&&co.wk.includes(k)));
-      if(Array.isArray(co.wk) && co.wk.length && missing.length)
-        hints.push(`Mapped PO(s) cite WK${missing.join(", WK")} — consider ticking, or review the CO–PO mapping.`);
+    if(v3 && Array.isArray(co.wk) && co.wk.length){
+      /* A ticked indicator narrows its PO to the WKs that indicator cites; a PO with none ticked, in a
+         course that uses indicators, calls for nothing yet — which part of it this CO serves is not
+         known (its badge in the Course Outcomes table shows "—"). Only a course using no indicators
+         at all falls back to the whole PO statement's citation, as before. */
+      const has = k=>co.wk.includes(k);
+      const mapped = Object.entries(co.po||{}).filter(([,v])=>v>0).map(([p])=>+p).sort((a,b)=>a-b);
+      const poMiss = new Set(), piMiss = new Set(), piFrom = [];
+      mapped.forEach(p=>{
+        const ks = Array.isArray((co.pi||{})[p])? co.pi[p].filter(k=>(pis[p]||[])[k]!==undefined) : [];
+        if(ks.length){
+          ks.forEach(k=>{ const miss = piCitedWKs(pis[p][k]).filter(w=>!has(w)); if(miss.length){ piFrom.push(piLabel(p,k)); miss.forEach(w=>piMiss.add(w)); } });
+        } else if(!usesPIs){
+          (PO_WK_V3[p]||[]).filter(w=>!has(w)).forEach(w=>poMiss.add(w));
+        }
+      });
+      const list = s=>"WK"+[...s].sort((a,b)=>a-b).join(", WK");
+      if(piMiss.size) hints.push(`Ticked indicator${piFrom.length>1?"s":""} ${piFrom.join(", ")} cite${piFrom.length>1?"":"s"} ${list(piMiss)} — consider ticking, or review the indicators.`);
+      if(poMiss.size) hints.push(`Mapped PO(s) cite ${list(poMiss)} — consider ticking, or review the CO–PO mapping.`);
     }
     const span = D.wk.max + D.wp.max + D.ea.max;
     return `<tr>
@@ -6254,9 +6300,17 @@ function migRefereeFlags(c, co){
   if(ceaPOs(pos).length && !ea.length) f.push({sev:"warn", text:"PO9 is written in terms of complex engineering activities, but this CO claims no EA. Allowed for a foundational outcome, if the Reason says so."});
   if(ea.length && !ceaPOs(pos).length) f.push({sev:"warn", text:`EA claimed on PO${pos.join(", PO")} — only PO9 is written in terms of complex engineering activities. Confirm this is deliberate.`});
   if(wp.length && !cepPOs(pos).length) f.push({sev:"warn", text:`WP claimed on PO${pos.join(", PO")} — the complex-problem POs are PO1–PO6. Confirm this is deliberate.`});
-  pos.forEach(pp=>{ const cited=PO_WK_CITED[pp]||[];
+  /* With indicators proposed for a PO, only what those indicators cite applies (see piCitedWKs()). */
+  const setPis = (piSet(courseSetId(c)) || PI_SETS_BUILTIN.ME_Type1).pis;
+  pos.forEach(pp=>{
+    const lbls = (r.pi||[]).filter(l=>l.replace(/[a-z]$/,"")===String(pp));
+    const cited = lbls.length
+      ? [...new Set(lbls.flatMap(l=>piCitedWKs((setPis[pp]||[])[l.charCodeAt(l.length-1)-97])))].sort((a,b)=>a-b)
+      : (PO_WK_CITED[pp]||[]);
     if(cited.length && (r.wk||[]).length && !(r.wk||[]).some(k=>cited.indexOf(k)>=0))
-      f.push({sev:"info", text:`The PO${pp} statement cites WK${cited.join(", WK")}; this CO claims WK${(r.wk||[]).join(", WK")}. Worth checking the mapping.`}); });
+      f.push({sev:"info", text: lbls.length
+        ? `Indicator${lbls.length>1?"s":""} ${lbls.join(", ")} cite${lbls.length>1?"":"s"} WK${cited.join(", WK")}; this CO claims WK${(r.wk||[]).join(", WK")}. Worth checking the indicators.`
+        : `The PO${pp} statement cites WK${cited.join(", WK")}; this CO claims WK${(r.wk||[]).join(", WK")}. Worth checking the mapping.`}); });
   (r.sdg||[]).length && (r.po||[]).every(p=>[2,3,6].indexOf(p)<0) && f.push({sev:"warn", text:"SDGs proposed on a PO other than 2, 3 or 6 — keep only if the course will teach and assess them."});
   if((r.sdg||[]).length>3) f.push({sev:"warn", text:"More than three SDGs — claim narrowly."});
   if(r.wk9) f.push({sev:"info", text:"WK9 proposed — new in Version 3; confirm this CO actually teaches ethics, inclusion or diversity."});
@@ -7016,12 +7070,17 @@ const BLOOM_P = ["Perception (P1)","Set (P2)","Guided Response (P3)","Mechanism 
 function cLevel(co){ const i = BLOOMS.indexOf(co.bloom); return i>=0? "C"+(i+1) : ""; }
 function lvlTag(s){ const m = /\((\w\d)\)/.exec(s||""); return m? m[1] : ""; }
 function posOf(co){ return Object.entries(co.po||{}).filter(([,v])=>v>0).map(([p])=>"PO"+p).join(", "); }
-/* "PO3 (3a, 3c)" — the Version 3 Course Outline carries the ticked indicators inside the PO column. */
+/* The Version 3 Course Outline's PO column (HTML), with the ticked indicators: each mapped PO on its
+   own line — "PO1 (1c)" with one indicator; with more, "PO1" and below it "(1b, 1c)", the list kept
+   on one line so a narrow column can't split it mid-list ("PO1 (1b," / "1c)"). Non-breaking spaces,
+   not just white-space:nowrap, because the PDF is made by the server's HTML conversion, which may
+   ignore the CSS. */
 function posOfWithPI(co){
   return Object.entries(co.po||{}).filter(([,v])=>v>0).map(([p])=>{
     const ks=((co.pi||{})[p]||[]).slice().sort((a,b)=>a-b);
-    return "PO"+p + (ks.length? " ("+ks.map(k=>piLabel(+p,k)).join(", ")+")" : "");
-  }).join(", ");
+    const list=ks.map(k=>piLabel(+p,k)).join(",&nbsp;");
+    return `<div style="white-space:nowrap">PO${p}${ks.length===1? "&nbsp;("+list+")" : ks.length? "<br>("+list+")" : ""}</div>`;
+  }).join("");
 }
 function di(path, val, ph, style){ return `<input class="di" value="${esc(val)}" placeholder="${esc(ph||"")}" style="${style||""}" onchange="austSet('${path}',this.value)">`; }
 /* Today's date in the DD/MM/YYYY shape the "Date of Submission" fields already
@@ -7274,7 +7333,9 @@ function applyDocSpace(host, key, c, interactive){
   [...host.children].forEach((el, i)=>{
     el.dataset.bi = i;
     const mm = map[i] || 0;
-    if(interactive){
+    /* A screen-only block (.no-print) isn't in the export, so there is no space to set before it — unless
+       some was set before this rule existed: then its control stays, so that space can still be reset. */
+    if(interactive && (mm > 0 || !el.classList.contains("no-print"))){
       const ctl = document.createElement("div");
       ctl.className = "doc-space-ctl no-print";
       ctl.innerHTML = `<span>↕ space before this block: <b>${mm} mm</b></span>`
@@ -7412,7 +7473,7 @@ function docOutline(c){
     <tr><th rowspan="2" style="width:50px">Sl. No.</th><th rowspan="2">COs</th><th rowspan="2" style="width:80px">POs</th><th colspan="3">Bloom's Taxonomy</th></tr>
     <tr><th style="width:60px">C</th><th style="width:60px">A</th><th style="width:60px">P</th></tr></thead>
     <tbody>${coRows || '<tr><td colspan="6" style="text-align:center">Define COs in the "COs & CO–PO Mapping" Section</td></tr>'}</tbody></table>
-  ${fwV3(c)? `<p style="font-size:11px;color:#555;margin:2px 0 10px">PO Indicators are shown in brackets after the PO, numbered as in the programme's indicator set — <b>${esc((piSet(courseSetId(c))||{}).name||"course-specific list")}</b>.</p>`:""}
+  ${fwV3(c)? `<p style="font-size:11px;color:#555;margin:2px 0 10px">PO Indicators are shown in brackets with their PO (below it when there are several), numbered as in the programme's indicator set — <b>${esc((piSet(courseSetId(c))||{}).name||"course-specific list")}</b>.</p>`:""}
   <h2>14. Mapping of COs with Knowledge Profiles, Complex Engineering Problem Solving (CEP), Complex Engineering Activities (CEA)${fwV3(c)? ", and Sustainable Development Goals (SDG)":""}</h2>
   <table class="tbl"><thead><tr><th style="width:90px">Course Outcome</th><th>Knowledge Profile (${fwV3(c)? "WK1–WK9":"K1–K8"})</th><th>CEP (${fwV3(c)? "WP1–WP7":"P1–P7"})</th><th>CEA (${fwV3(c)? "EA1–EA5":"A1–A5"})</th>${fwV3(c)? '<th style="width:110px">SDG</th>':''}</tr></thead>
     <tbody>${kpRows || `<tr><td colspan="${fwV3(c)?5:4}" style="text-align:center">—</td></tr>`}</tbody></table>
@@ -7424,7 +7485,7 @@ function docOutline(c){
     <button class="btn secondary small" onclick="addOutlineMethod()">+ Add Method</button>
     <button class="btn secondary small" onclick="prefillOutlineMethods()" title="Replaces the rows with this course's assessments and their shares of total marks — a starting point to edit">⛏ Prefill from Assessments Section</button>
   </div>
-  <p style="font-size:11.5px;color:var(--muted)">This table is yours to edit and is <b>not linked</b> to the Assessments Section — state the approved grading policy (e.g., include Attendance). The total should be 100%.</p>
+  <p class="no-print" style="font-size:11.5px;color:var(--muted)">This table is yours to edit and is <b>not linked</b> to the Assessments Section — state the approved grading policy (e.g., include Attendance). The total should be 100%.</p>
   ${(()=>{ const own=((c.aust.outline.grading||"").trim());
       if(own) return `<p style="font-size:12.5px;margin:6px 0 10px"><b>Grading policy:</b> ${esc(own)}</p>`;
       const t=gradeTableHTML();
@@ -7839,7 +7900,7 @@ function docCEMod(c){
   <div class="tbl-wrap"><table class="tbl">
     <thead><tr><th style="width:44px">Sl.</th><th>Course Outcome</th><th style="width:64px">PO</th><th style="width:56px">Bloom</th><th style="width:90px">${D.wk.pre} profiles</th><th style="width:90px">CE problem solving (${D.wp.pre})</th><th style="width:90px">CE activities (${D.ea.pre})</th></tr></thead>
     <tbody>${coRows}</tbody></table></div>
-  <p style="font-size:11px;color:var(--muted);margin:2px 0 0">Generated from the approved course record (COs &amp; CO–PO Mapping Section) — edit it there, not here.</p>
+  <p class="no-print" style="font-size:11px;color:var(--muted);margin:2px 0 0">Generated from the approved course record (COs &amp; CO–PO Mapping Section) — edit it there, not here.</p>
   <h2 style="font-size:14px;margin-top:14px">8. Ranges of complex engineering problem solving related to this task</h2>
   <p style="font-size:11.5px;color:var(--muted);margin:0 0 4px">Complex engineering problems have characteristic ${D.wp.pre}1 and some or all of ${D.wp.pre}2–${D.wp.pre}${D.wp.max}. √ marks an attribute carried by this assessment's items.</p>
   <div class="tbl-wrap"><table class="tbl">
@@ -8243,7 +8304,7 @@ function docSurvey(c){
   ${(c.aust.survey.openQ||[]).filter(o=>(o.q||"").trim()).map(o=>`
   <p style="font-size:13px;margin-top:12px"><b>${esc(o.q.trim())} (optional):</b></p>
   <p>…………………………………………………………………………………………………………………<br>…………………………………………………………………………………………………………………</p>`).join("")}
-  <p style="font-size:11.5px;color:var(--muted)">For online delivery, replicate this form as a Google Form and import the response CSV in the Attainment Section — CO columns headed CO1, CO2, …; the additional columns exactly as in ⬇ Download Survey CSV Template.</p>`;
+  <p class="no-print" style="font-size:11.5px;color:var(--muted)">For online delivery, replicate this form as a Google Form and import the response CSV in the Attainment Section — CO columns headed CO1, CO2, …; the additional columns exactly as in ⬇ Download Survey CSV Template.</p>`;
 }
 
 /* ---- Printable Assessment Rubrics ---- */
@@ -9325,19 +9386,49 @@ function scheduleEmbedSave(){
   if(!embedConflict) embedTimer = setTimeout(embedWriteNow, 1500);   // in a conflict nothing is sent until the choice is made
   updateFileChip();
 }
-/* Apps Script wraps framed HtmlService content in its own extra sandbox
-   iframe, so window.parent from in here may be that Google-controlled
-   wrapper rather than the OBE File Manager's actual ocm.html — confirmed
-   by testing (standalone ?page=ocm loaded fine, embedded stayed stuck on
-   "Loading OCM…" because the message never reached ocm.html's listener).
-   Post to every ancestor frame up to window.top instead of assuming
-   exactly one hop; harmless no-ops wherever nothing is listening. */
+/* Who this window talks to. Anyone can frame this public page with ?embed=1, so the File Manager
+   has to be told apart from a lookalike that would feed it a course and collect what is typed (or
+   have it render "signed" documents). It cannot be by a value passed in: a framing page sees the
+   URL and sends whatever it likes. It is by origin — the browser vouches for that:
+   - OCM_READY says only "loaded", carries nothing, and goes to every ancestor as before (the
+     File Manager's page sits inside Apps Script's own wrapper frames, so which one is listening
+     isn't known yet).
+   - OCM_INIT is accepted only from a trusted origin, and its sender — that exact window and origin —
+     becomes the one partner: every later message is accepted only from it, and every reply (course
+     data, students and marks included) is addressed only to it, never "*".
+   Trusted origins: Apps Script's user-content hosts, where the File Manager's ocm.html runs; or,
+   once known, exactly the deployment's own origin (EMBED_TRUSTED_ORIGINS — the console logs it on
+   every launch), which also shuts out other people's Apps Script projects. This page's own origin
+   is always trusted: a same-origin page can script this frame directly anyway. */
+const EMBED_TRUSTED_ORIGINS = [];   // e.g. "https://n-xxxxxxxx-0lu-script.googleusercontent.com"; empty = any Apps Script host
+const APPS_SCRIPT_ORIGIN_RE = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+let embedParentWin = null, embedParentOrigin = "", embedRejectShown = false;
+function embedTrustedOrigin(o){
+  if(o === location.origin) return true;
+  return EMBED_TRUSTED_ORIGINS.length? EMBED_TRUSTED_ORIGINS.indexOf(o) >= 0 : APPS_SCRIPT_ORIGIN_RE.test(o);
+}
 function embedPostToParent(msg){
+  if(embedParentWin){ try{ embedParentWin.postMessage(msg, embedParentOrigin); }catch(e){} return; }
+  if(!msg || msg.type !== "OCM_READY") return;   // nothing else leaves before the File Manager has identified itself
   let w = window;
   for(let i=0; i<4 && w !== window.top; i++){
     w = w.parent;
-    try{ w.postMessage(msg, "*"); }catch(e){}
+    try{ w.postMessage({ type:"OCM_READY" }, "*"); }catch(e){}
   }
+}
+/* An OCM_INIT from an origin that isn't trusted: load nothing, send nothing, and say so plainly — so
+   if the File Manager's own origin ever falls outside the pattern, the fix is one line away. */
+function embedRejectParent(origin){
+  console.warn("OCM: ignored OCM_INIT from an untrusted origin:", origin);
+  if(embedRejectShown) return;
+  embedRejectShown = true;
+  /* Covers the whole window: nothing under it is usable without the File Manager, and a tab's own
+     content (the Dashboard guide, say) would otherwise push the notice out of sight. */
+  const cover = document.createElement("div");
+  cover.style.cssText = "position:fixed;inset:0;z-index:99999;background:var(--bg,#f4f7f6);display:flex;align-items:center;justify-content:center;padding:20px";
+  cover.innerHTML = `<div class="card" style="max-width:560px"><h2>Not opened by the OBE File Manager</h2>
+    <p class="hint">This OCM window was opened by a page it doesn't recognise (<code>${esc(origin||"unknown")}</code>), so it won't load or send any course data. Open OCM from the course's <b>🧩 Launch OCM</b> button in the OBE File Manager.</p></div>`;
+  document.body.appendChild(cover);
 }
 /* force = "Keep mine": the save replaces whatever the OBE Drive holds (see embedKeepMine()). */
 function embedWriteNow(force){
@@ -9847,14 +9938,24 @@ function docsRegistry(){
            cqi:["CQI Report",docCQI], rubrics:["Assessment Rubrics",docRubrics], sar221:["SAR Table 2.2.1",docSAR221],
            comod:["CO Modification Request Form",docCOMod], cemod:["CE Moderation Form",docCEMod], sdg:["SDG Integration Map",docSDG] };
 }
-/* Accepted by IS_EMBED plus a recognized "OCM_" message type, rather than
-   exact frame identity (event.source) — the wrapper iframe above means the
-   sender may be one or more frames further up than window.parent. The real
-   access control lives server-side in Code.gs (requireCourseAccess_()). */
+/* Accepted only from the File Manager window identified by the first trusted
+   OCM_INIT (see embedTrustedOrigin()) — that window may be a frame or two
+   above window.parent, so it is matched by event.source, not by position.
+   Course access itself is still enforced server-side in Code.gs
+   (requireCourseAccess_()). */
 window.addEventListener("message", function(event){
   if(!IS_EMBED) return;
   const msg = event.data || {};
   if(typeof msg.type !== "string" || msg.type.indexOf("OCM_") !== 0) return;
+  /* Only the window that sent the first trusted OCM_INIT — see embedTrustedOrigin(). */
+  if(embedParentWin){
+    if(event.source !== embedParentWin || event.origin !== embedParentOrigin) return;
+  } else {
+    if(msg.type !== "OCM_INIT") return;
+    if(!event.source || !embedTrustedOrigin(event.origin)){ embedRejectParent(event.origin); return; }
+    embedParentWin = event.source; embedParentOrigin = event.origin;
+    console.info("OCM: launched by", event.origin);
+  }
   if(msg.type === "OCM_INIT"){
     let course = null;
     if(msg.existingJson){ try{ course = JSON.parse(msg.existingJson); }catch(e){ course = null; } }
