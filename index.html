@@ -6353,7 +6353,7 @@ function migPromptText(c){
    gap. Closing a gap means changing what the CO says — and so what the teacher must teach and
    assess — which is the teacher's call, CO by CO, never a default. The prompt carries only the COs
    the teacher ticked, each with the teacher's note on what the course actually does, and every
-   rewrite must name the assessment task it obliges. */
+   rewrite must name the assessment that will show it. */
 function migRewriteTargets(c){
   const m=migOf(c);
   return c.cos.map((co,i)=>({ co, i, r:m.rows[co.id] })).filter(x=>x.r && x.r.rw && x.r.rw.want && x.r.gap);
@@ -6370,7 +6370,7 @@ function migRewritePromptText(c){
   L.push("");
   L.push("You are helping a university teacher with an OPTIONAL step that follows the conversion of one course's Course Outcomes (COs) from the BAETE Accreditation Manual Version 2.2 to Version 3.0. The conversion proposed each CO's Version 3 claim from its existing wording only, and recorded an ALIGNMENT GAP wherever that wording falls short of what its PO expects. The teacher has now chosen, CO by CO, to have the wording of the COs below rewritten to close their gaps. Propose; do not decide. The teacher and the departmental committee approve or amend every line, and every rewritten CO goes to the committee on the CO Modification Request Form.");
   L.push("");
-  L.push("WHAT YOU ARE PRODUCING — read this before the rules. For each CO listed, a rewritten statement and the Version 3 claim its NEW wording supports, or the CO unchanged where no honest rewrite exists. A rewrite is a commitment, not a relabelling: whatever the new wording claims, the teacher must teach and assess this semester, and the software audits that evidence afterwards, question by question. So every rewrite states what it OBLIGES — the assessment task the teacher must set to evidence the new claim. Write only what the teacher's note, the CO's own subject matter and the gap's suggested enhancement support; never invent a topic, task or requirement the course does not have. A CO returned unchanged, with its gap, is a legitimate answer.");
+  L.push("WHAT YOU ARE PRODUCING — read this before the rules. For each CO listed, a rewritten statement and the Version 3 claim its NEW wording supports, or the CO unchanged where no honest rewrite exists. A rewrite is a commitment, not a relabelling: whatever the new wording claims, the teacher must teach and assess this semester, and the software audits that evidence afterwards, question by question. So every rewrite states, in its Assessment field, the assessment task the teacher must set to show that students achieve the new claim. Write only what the teacher's note, the CO's own subject matter and the gap's suggested enhancement support; never invent a topic, task or requirement the course does not have. A CO returned unchanged, with its gap, is a legitimate answer.");
   L.push("");
   L.push(MIG_FRAMEWORKS_NOTE);
   L.push("");
@@ -6397,7 +6397,7 @@ function migRewritePromptText(c){
   L.push("R2. Every attribute on a rewritten line must be justified by the NEW wording under rules 3, 4, 4c, 4f and 6; tag it (D) where the new wording names or plainly entails it. Inherited (R) records keep their tag. Nothing is tagged (E): an enhancement is either written into the statement, and then tagged (D), or left in the Gap.");
   L.push("R3. Level. Keep the recorded level. Change it only where the CO's gap is [Foundational] or [Bloom] AND the teacher's note shows that the course teaches and assesses the outcome at the new level; then choose a verb that belongs to the new level and begin the Reason with \"Level changed from <old> to <new>\". For a [Bloom] gap without such a note, you may instead keep the level and replace the verb with one that belongs to it, where that keeps the intended learning. Otherwise keep the level and leave the gap for the committee. Never change the domain (C, A or P).");
   L.push("R4. PO. Keep the proposed PO unless the gap is [PO-alignment]; then you may move the CO to the PO it really serves, with that PO's indicator, and say so in the Reason.");
-  L.push("R5. OBLIGES. Every rewritten line names, in the Obliges field, the assessment task the teacher must set to evidence the new claim — concrete enough to write an examination question or assignment brief from: what students are given and what they must produce. Where the teacher's note contradicts a rewrite, or a rewrite would need a topic the course does not cover, do not rewrite: return the current proposal unchanged, with Closes: — and Obliges: —, and give the reason in the Reason field.");
+  L.push("R5. ASSESSMENT. Every rewritten line names, in the Assessment field, the assessment task the teacher must set to show that students achieve the new claim — concrete enough to write an examination question or assignment brief from: what students are given and what they must produce. Where the teacher's note contradicts a rewrite, or a rewrite would need a topic the course does not cover, do not rewrite: return the current proposal unchanged, with Closes: — and Assessment: —, and give the reason in the Reason field.");
   L.push("R6. A [Record-conflict] gap: either rewrite so that the inherited record becomes a valid Version 3 claim (for example a level and wording that genuinely support WP1 and WP7 on a system of interacting parts), or return the CO unchanged so that the committee confirms or drops the record. Never remove an inherited attribute yourself.");
   L.push("R7. A partial fix is allowed. Closes lists the gap types the rewrite closes; the Gap field states what is left, with its type label, or —.");
   L.push("");
@@ -6412,11 +6412,11 @@ function migRewritePromptText(c){
   L.push("- No WP is justified by the action verb or the Bloom level alone.");
   L.push("- No level change without a [Foundational] or [Bloom] gap and a teacher's note that supports it; no change of domain.");
   L.push("- No PO change without a [PO-alignment] gap.");
-  L.push("- Every rewritten line has an Obliges task; every unchanged line has Closes: — and Obliges: —.");
+  L.push("- Every rewritten line has an Assessment task; every unchanged line has Closes: — and Assessment: —.");
   L.push("- Every proposed PO has a PI, and the rule 6c comparison is done for each PI.");
   L.push("");
   L.push("OUTPUT — exactly one line per CO listed, in this order, no other text before or after the block, no markdown table, and no | character inside any field:");
-  L.push("CO<n> | <rewritten statement, or the current one if unchanged> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Closes: <[type] + [type], or —> | Obliges: <the assessment task, or —> | Gap: <[type] what is left, with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
+  L.push("CO<n> | <rewritten statement, or the current one if unchanged> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Closes: <[type] + [type], or —> | Assessment: <the assessment task, or —> | Gap: <[type] what is left, with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
   L.push("");
   L.push("Illustrative examples only — do not copy their values. Each input is a conversion example; each output obeys every rule above.");
   L.push("");
@@ -6426,7 +6426,7 @@ function migRewritePromptText(c){
   L.push(" Current proposal: "+X.co14);
   L.push(" Teacher's note: students size a stepped shaft for given bending loads so that it meets stress, deflection and mass limits");
   L.push("Example A — output (rewritten at the same level):");
-  L.push(`CO14 | apply the beam bending equations from first principles to size a stepped shaft whose diameters must satisfy competing stress, deflection and mass limits | PO: 1 | Level: C3 | WK: 3 (D) | WP: 1 (D), 2 (D) | EA: — | PI: ${p1b} | SDG: — | Closes: [Wording] | Obliges: an examination or assignment task that gives the shaft's bending loads, material and limits on stress, deflection and mass, in which students size the diameters from the beam bending equations and justify how they traded the limits against one another | Gap: — | Reason: "apply" and C3 are kept and the teacher's note supplies the competing limits; WP1 because the new wording names first-principles sizing on engineering fundamentals, and WP2 because the stress, deflection and mass limits pull against one another; ${p1b} matches the use of fundamentals and its WK3 is carried.`);
+  L.push(`CO14 | apply the beam bending equations from first principles to size a stepped shaft whose diameters must satisfy competing stress, deflection and mass limits | PO: 1 | Level: C3 | WK: 3 (D) | WP: 1 (D), 2 (D) | EA: — | PI: ${p1b} | SDG: — | Closes: [Wording] | Assessment: an examination or assignment task that gives the shaft's bending loads, material and limits on stress, deflection and mass, in which students size the diameters from the beam bending equations and justify how they traded the limits against one another | Gap: — | Reason: "apply" and C3 are kept and the teacher's note supplies the competing limits; WP1 because the new wording names first-principles sizing on engineering fundamentals, and WP2 because the stress, deflection and mass limits pull against one another; ${p1b} matches the use of fundamentals and its WK3 is carried.`);
   L.push("");
   L.push("Example B — input:");
   L.push("CO11");
@@ -6434,7 +6434,7 @@ function migRewritePromptText(c){
   L.push(" Current proposal: "+X.co11);
   L.push(" Teacher's note: a survey — students describe how each system works; there is no comparison, evaluation or design task");
   L.push("Example B — output (not rewritten):");
-  L.push(X.co11.replace(/ \| Gap: /, " | Closes: — | Obliges: — | Gap: ").replace(/ \| Reason: .*$/, " | Reason: not rewritten, because the teacher's note says the course surveys the systems without comparing or evaluating them, so closing the gap would need a level and a task the course does not have; the gap stays with the committee."));
+  L.push(X.co11.replace(/ \| Gap: /, " | Closes: — | Assessment: — | Gap: ").replace(/ \| Reason: .*$/, " | Reason: not rewritten, because the teacher's note says the course surveys the systems without comparing or evaluating them, so closing the gap would need a level and a task the course does not have; the gap stays with the committee."));
   return L.join("\n");
 }
 function copyMigRewritePrompt(){
@@ -6476,7 +6476,7 @@ function migParseProposal(text, c){
     const m=/^\s*\**\s*CO\s*(\d+)\s*\**\s*\|(.*)$/i.exec(line); if(!m) return;
     const idx=+m[1]-1; const co=c.cos[idx]; if(!co){ errs.push("CO"+(idx+1)+" is not in this course"); return; }
     const parts=m[2].split("|").map(x=>x.trim());
-    const r={ statement:"", po:[], lvl:"", wk:[], wp:[], ea:[], pi:[], sdg:[], gap:"", reason:"", closes:"", obliges:"", basis:{wk:{},wp:{},ea:{},sdg:{}} };
+    const r={ statement:"", po:[], lvl:"", wk:[], wp:[], ea:[], pi:[], sdg:[], gap:"", reason:"", closes:"", assessedBy:"", basis:{wk:{},wp:{},ea:{},sdg:{}} };
     parts.forEach((pt,k)=>{
       const lab=/^([A-Za-z]+)\s*:\s*(.*)$/.exec(pt);
       if(!lab){ if(k===0 && !r.statement) r.statement=pt; return; }
@@ -6490,7 +6490,7 @@ function migParseProposal(text, c){
       else if(key==="sdg"){ r.sdg=numsIn(val,17); r.basis.sdg=migTagsIn(val); }
       else if(key==="gap") r.gap=migGapText(val);
       else if(key==="closes") r.closes=migGapText(val);       // the rewrite prompt's two extra fields
-      else if(key==="obliges") r.obliges=migGapText(val);
+      else if(key==="assessment" || key==="obliges") r.assessedBy=migGapText(val);   // "Obliges" was this field's first name
       else if(key==="reason") r.reason=val;
     });
     migPruneBasis(r);
@@ -6638,7 +6638,7 @@ function migRefereeFlags(c, co){
   const pre = r.rewritten? (r.pre||{}) : null, preTypes = pre? migGapTypes(pre.gap) : [];
   if(pre){
     const same=(a,b)=>JSON.stringify((a||[]).slice().sort())===JSON.stringify((b||[]).slice().sort());
-    if(!r.obliges) f.push({sev:"warn", text:"Rewritten without an Obliges task. A rewrite commits the teacher to teach and assess the new claim this semester — state the assessment task, or undo the rewrite."});
+    if(!r.assessedBy) f.push({sev:"warn", text:"Rewritten without saying how it will be assessed. A rewritten CO must be taught and assessed this semester — add the assessment task, or undo the rewrite."});
     if((pre.po||[]).length && !same(pre.po, r.po) && preTypes.indexOf("PO-alignment")<0)
       f.push({sev:"warn", text:`The rewrite moved the CO from PO${pre.po.join(", PO")} to PO${(r.po||[]).join(", PO")} without a [PO-alignment] gap — a rewrite keeps the PO otherwise.`});
     if(String(r.statement||"").trim()===String(pre.statement||"").trim() && !(same(pre.wk,r.wk) && same(pre.wp,r.wp) && same(pre.ea,r.ea) && same(pre.sdg,r.sdg)))
@@ -6699,7 +6699,7 @@ function migEditToggle(coId){ window._migEdit = (window._migEdit===coId)? null :
 /* ===== The opt-in rewrite panel =====
    A row keeps the conversion's proposal in .pre once rewritten, so ↺ Undo restores it exactly; .rw
    holds the teacher's choice and note, which survive undo and a fresh conversion proposal. */
-const MIG_RW_STATE = ["pre","rewritten","closes","obliges","rwDeclined"];
+const MIG_RW_STATE = ["pre","rewritten","closes","assessedBy","rwDeclined"];
 const MIG_RW_SNAP  = ["statement","po","lvl","wk","wk9","wp","ea","pi","sdg","gap","reason","basis"];
 function migRwToggle(){ window._migRwOpen = !window._migRwOpen; renderCOs(); }
 function migRwSet(coId, field, val){
@@ -6724,7 +6724,7 @@ function migReadRewrites(){
       r.rwDeclined = p.reason || "Returned unchanged."; kept++; return; }
     if(!r.pre){ r.pre={}; MIG_RW_SNAP.forEach(k=>{ if(r[k]!==undefined) r.pre[k]=JSON.parse(JSON.stringify(r[k])); }); }
     Object.assign(r, { statement:p.statement, po:p.po.length? p.po : (r.po||[]), lvl:p.lvl||r.lvl, wk:p.wk, wk9:p.wk.indexOf(9)>=0,
-      wp:p.wp, ea:p.ea, pi:p.pi, sdg:p.sdg, gap:p.gap, reason:p.reason, basis:p.basis, closes:p.closes, obliges:p.obliges, rewritten:true });
+      wp:p.wp, ea:p.ea, pi:p.pi, sdg:p.sdg, gap:p.gap, reason:p.reason, basis:p.basis, closes:p.closes, assessedBy:p.assessedBy, rewritten:true });
     delete r.rwDeclined; done++;
   });
   save(); renderCOs();
@@ -6736,6 +6736,20 @@ function migRwUndo(coId){
   MIG_RW_STATE.forEach(k=>{ delete r[k]; });
   save(); renderCOs(); toast("Rewrite undone — the conversion's proposal is back");
 }
+/* The example shown in an empty note box, matched to what that kind of gap needs to know: a task
+   with its limits ([Wording]), the thinking students actually do ([Bloom]), whether they go beyond
+   describing ([Foundational]), what the work really is ([PO-alignment]), or whether the course has
+   a whole-system task at all ([Record-conflict]). Generic mechanical examples, not one course's. */
+const MIG_RW_NOTE_EXAMPLES = [
+  ["Record-conflict", "e.g., students analyze a whole system whose parts affect one another — or: only one part at a time"],
+  ["PO-alignment",    "e.g., students list the applicable codes, then check a given design against them"],
+  ["Bloom",           "e.g., students work out three options and judge which best meets the stated requirement"],
+  ["Wording",         "e.g., students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters"],
+  ["Foundational",    "e.g., students only describe each process — or: they also choose a process for a given part and justify it"]];
+function migRwNoteExample(gap){
+  const t=migGapTypes(gap), hit=MIG_RW_NOTE_EXAMPLES.find(([k])=>t.indexOf(k)>=0);
+  return hit? hit[1] : "e.g., what students are given, and what they have to produce";
+}
 function migRewritePanel(c){
   const m=migOf(c); if(!m.proposalAt) return "";
   const list=c.cos.map((co,i)=>({ co, i, r:m.rows[co.id]||{} })).filter(x=>x.r.gap || x.r.rewritten || x.r.rwDeclined);
@@ -6745,24 +6759,24 @@ function migRewritePanel(c){
   if(!open) return `<div class="no-print" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">${head}</div>`;
   const rowsHtml=list.map(({co,i,r})=>{ const rw=r.rw||{};
     const status = r.rewritten
-      ? `<div style="color:var(--primary-dark)"><b>Rewritten</b> · closes ${esc(r.closes||"—")}</div><div style="color:var(--muted)">Obliges: ${esc(r.obliges||"— none stated")}</div>
+      ? `<div style="color:var(--primary-dark)"><b>Rewritten</b> · closes ${esc(r.closes||"—")}</div><div style="color:var(--muted)">Assessed by: ${esc(r.assessedBy||"— not stated")}</div>
          <button class="btn secondary small" style="margin-top:4px" onclick="migRwUndo('${co.id}')">↺ Undo rewrite</button>`
       : r.rwDeclined? `<div style="color:var(--muted)"><b>Not rewritten:</b> ${esc(r.rwDeclined)}</div>` : "";
     return `<tr>
       <td style="white-space:nowrap;vertical-align:top"><b>CO${i+1}</b></td>
       <td style="font-size:11.5px;vertical-align:top;min-width:200px">${r.gap? `<span style="color:#7a4b00">${esc(r.gap)}</span>` : '<span style="color:#2e8b57">✓ no gap left</span>'}</td>
       <td style="text-align:center;vertical-align:top">${r.gap? `<input type="checkbox" ${rw.want?"checked":""} onchange="migRwSet('${co.id}','want',this.checked)" title="Include CO${i+1} in the rewrite prompt">` : ""}</td>
-      <td style="vertical-align:top;min-width:220px">${r.gap? `<input class="di" style="width:100%" value="${esc(rw.note||"")}" placeholder="e.g., students choose a … for given … under … limits" onchange="migRwSet('${co.id}','note',this.value)">` : ""}</td>
+      <td style="vertical-align:top;min-width:240px">${r.gap? `<textarea class="di" rows="2" style="width:100%;font-size:12px" placeholder="${esc(migRwNoteExample(r.gap))}" onchange="migRwSet('${co.id}','note',this.value)">${esc(rw.note||"")}</textarea>` : ""}</td>
       <td style="font-size:11.5px;vertical-align:top;min-width:200px">${status}</td></tr>`; }).join("");
   return `<div class="no-print" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">${head}
-    <p class="hint" style="margin:6px 0">The conversion proposed only what each CO's present wording supports. Here you can choose to have a CO <b>reworded so that it closes its gap</b> — which commits you to teach and assess the new claim this semester, so every rewrite names the assessment task it obliges. Nothing is rewritten unless you tick it. A note on <b>what the course actually does</b> for the CO keeps the AI from inventing; without one it may use only the enhancement the gap already suggests. A level changes only for a [Foundational] or [Bloom] gap that your note supports, and goes to the committee like every rewrite.</p>
+    <p class="hint" style="margin:6px 0">The conversion proposed only what each CO's present wording supports. Here you can choose to have a CO <b>reworded so that it closes its gap</b> — which commits you to teach and assess the new claim this semester, so every rewrite says how it will be assessed. Nothing is rewritten unless you tick it. A note on <b>what the course actually does</b> for the CO keeps the AI from inventing; without one it may use only the enhancement the gap already suggests. A useful note says what students are given and what they have to produce — for example, <i>“students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters”</i>. A note such as <i>“covered in detail in class”</i> gives the AI nothing to work with. Each box shows an example suited to that CO's gap. A level changes only for a [Foundational] or [Bloom] gap that your note supports, and goes to the committee like every rewrite.</p>
     <div class="tbl-wrap"><table class="tbl" style="font-size:12.5px">
       <thead><tr><th>CO</th><th>Gap</th><th>Rewrite</th><th>What the course actually does for this CO <span style="font-weight:400;color:var(--muted)">(optional)</span></th><th>Result</th></tr></thead>
       <tbody>${rowsHtml}</tbody></table></div>
     <div class="btn-row" style="align-items:flex-start;margin-top:8px">
       <button class="btn small" ${nTick? "" : "disabled"} onclick="copyMigRewritePrompt()" title="${nTick? "Copy a self-contained prompt for the ticked COs" : "Tick at least one CO first"}">📋 Copy the rewrite prompt (${nTick})</button>
       <div style="flex:1;min-width:260px">
-        <textarea id="migRwPaste" class="di" rows="2" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px" placeholder="CO2 | … | PO: 1 | Level: C3 | WK: 4 (D) | WP: 1 (D), 2 (D) | … | Closes: [Wording] | Obliges: … | Gap: — | Reason: …"></textarea>
+        <textarea id="migRwPaste" class="di" rows="2" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px" placeholder="CO2 | … | PO: 1 | Level: C3 | WK: 4 (D) | WP: 1 (D), 2 (D) | … | Closes: [Wording] | Assessment: … | Gap: — | Reason: …"></textarea>
         <button class="btn small secondary" style="margin-top:4px" onclick="migReadRewrites()">⬆ Read the rewrites</button>
       </div>
     </div></div>`;
@@ -6786,7 +6800,7 @@ function v22ConvertCard(c){
       <td style="text-align:center">${migAttrCell(r,"wp","WP")}</td>
       <td style="text-align:center">${migAttrCell(r,"ea","EA")}</td>
       <td style="text-align:center">${migAttrCell(r,"sdg","")}</td>
-      <td style="font-size:11.5px;line-height:1.45">${f.length? f.map(x=>`<div style="color:${sevCol[x.sev]}">${x.sev==="danger"?"⛔":x.sev==="warn"?"⚠":"ℹ"} ${x.text}</div>`).join("") : '<span style="color:#2e8b57">✓ no issues</span>'}${r.rewritten? `<div style="color:var(--primary-dark);margin-top:3px"><b>Rewritten</b> (opt-in) · closes ${esc(r.closes||"—")} · obliges: ${esc(r.obliges||"— none stated")}</div>`:""}${r.gap? `<div style="color:#7a4b00;margin-top:3px"><b>Gap</b> ${esc(r.gap)}</div>`:""}${r.reason? `<div style="color:var(--muted);margin-top:3px">${esc(r.reason)}</div>`:""}</td>
+      <td style="font-size:11.5px;line-height:1.45">${f.length? f.map(x=>`<div style="color:${sevCol[x.sev]}">${x.sev==="danger"?"⛔":x.sev==="warn"?"⚠":"ℹ"} ${x.text}</div>`).join("") : '<span style="color:#2e8b57">✓ no issues</span>'}${r.rewritten? `<div style="color:var(--primary-dark);margin-top:3px"><b>Rewritten</b> on your request · closes ${esc(r.closes||"—")} · assessed by: ${esc(r.assessedBy||"— not stated")}</div>`:""}${r.gap? `<div style="color:#7a4b00;margin-top:3px"><b>Gap</b> ${esc(r.gap)}</div>`:""}${r.reason? `<div style="color:var(--muted);margin-top:3px">${esc(r.reason)}</div>`:""}</td>
       <td class="no-print" style="white-space:nowrap"><button class="icon-btn" title="Edit this proposal" onclick="migEditToggle('${co.id}')">✎</button></td>
     </tr>
     ${editing? `<tr><td colspan="9" style="background:#f4faf8">
@@ -6911,7 +6925,7 @@ function migReason(c, co){
   /* An opt-in rewrite changes what is taught and assessed — the committee sees that it was asked
      for, which gap it closes, and the assessment task it commits the teacher to. */
   const closed = migGapTypes(r.closes).map(t=>"["+t+"]").join(" + ");
-  const rw = r.rewritten? " Rewritten at the teacher's request to close "+(closed||"its alignment gap")+"."+(r.obliges? " It obliges: "+stop(String(r.obliges).trim()) : "") : "";
+  const rw = r.rewritten? " Rewritten at the teacher's request to close "+(closed||"its alignment gap")+"."+(r.assessedBy? " To be assessed by: "+stop(String(r.assessedBy).trim()) : "") : "";
   if(r.reason) return "Framework transition, BAETE Version 2.2 → Version 3. "+stop(String(r.reason).trim())+rw+gap;
   return "Framework transition, BAETE Version 2.2 → Version 3. "+(f.length? f.join(" ") : "Mapping restated under the Version 3 statements; numbering unchanged.")+rw+gap;
 }
