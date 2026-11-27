@@ -6265,7 +6265,8 @@ function migRuleLines(raise){
         "6a. Do NOT require the indicator's verb level to match the CO's Bloom level. An indicator states what the PROGRAM expects of a graduate; one course contributes only a part of it. A comprehension-level CO contributes by building the knowledge the indicator's analysis rests on — propose the indicator and say that in the Reason, without claiming the CO teaches the analysis itself.",
         "6b. Write — for PI only if you conclude that NONE of that PO's indicators is served by this CO at all. That means the PO mapping itself is unsupported. Say so plainly in the Gap field (type PO-alignment) and name the PO you think the CO really serves, with the indicator it would carry there.",
         "6c. After choosing an indicator, compare its cited WKs with your WK set. Where your set omits a WK cited by the indicator, say so in the Reason and give the reason for the omission."],
-    r7:["7. SDGs: only where the proposed PO is 2, 3 or 6, at most three goals, only goals the CO's own wording directly names or plainly entails (tag D), and only goals this course can plausibly teach AND assess. Otherwise —. An SDG never substitutes for a WK/WP/EA attribute."],
+    r7:["7. SDGs: only where the proposed PO is 2, 3 or 6, at most three goals, only goals the CO's own wording directly names or plainly entails (tag D), and only goals this course can plausibly teach AND assess. Otherwise —. An SDG never substitutes for a WK/WP/EA attribute.",
+        "7a. A CO on PO2, PO3 or PO6 whose wording names no goal: leave the SDG field —, but where the CO's subject leads naturally to a goal this course could teach and assess (for example through energy use, emissions, material efficiency, recycling, health and safety, or water), record an [SDG] gap that names the goal by number and says what the CO would need to include to reach it. Do not force a goal onto a CO whose subject has no natural route to one; then there is no [SDG] gap."],
     r8:["8. Departmental instructions (ME program, 31 Aug 2026): all courses move to Version 3; CO–PO mappings are revised by each teacher and approved by the committee; SDG evidence must appear in teaching and assessment; WK5, WK7 and WK9 need special attention. The minutes also require that WP and EA claims rest on actual teaching and assessment evidence — that instruction is addressed to the TEACHER across the coming semester, not to you now. A claim you propose obliges the teacher to design assessment that evidences it, which is a reason to propose only what the wording supports, not a reason to ask for evidence."]
   };
 }
@@ -6275,8 +6276,9 @@ function migGapLines(){
     " [Wording] the CO is meant to solve the complex problem its indicator describes (rule 4a), but its wording is too thin to support the WP, though the course may well teach it.",
     " [Bloom] the verb and the recorded level disagree, or the statement cannot be rewritten at the recorded level without changing its learning.",
     " [PO-alignment] the CO serves none of its PO's indicators.",
+    " [SDG] the CO is on PO2, PO3 or PO6 and its subject leads naturally to a Sustainable Development Goal, but its wording names none (rule 7a).",
     " [Record-conflict] an inherited v2.2 attribute conflicts with Version 3 rules or the recorded level (rule 4d).",
-    "Join two labels with + if both apply. Give ONE possible enhancement (a task, a change of scope or emphasis, or a way to settle a conflict) for the teacher to consider. The enhancement is a suggestion only: never apply it to the line, never raise the level, never add its attributes to any field. A CO with nothing to flag — including a C1 or C2 CO that builds knowledge for its indicator — has Gap: —."];
+    "Join two labels with + if both apply. Give ONE possible enhancement (a task, a change of scope or emphasis, or a way to settle a conflict) for the teacher to consider. Where the gap includes [SDG], the enhancement names the goal by number; one enhancement may serve two labels, for example a design task whose competing requirements include emissions. The enhancement is a suggestion only: never apply it to the line, never raise the level, never add its attributes to any field. A CO with nothing to flag — including a C1 or C2 CO that builds knowledge for its indicator — has Gap: —."];
 }
 /* Example labels are taken from the set actually loaded — a hard-coded "6f" is wrong for a set
    whose PO6 stops at 6c, and an example citing a label the model has just been told does not
@@ -6296,14 +6298,14 @@ function migExPIs(c){
 function migExampleLines(c){
   const { p1b, p1c, p2c, p3d, p3w, p5a, p6b } = migExPIs(c);
   return {
-    co9: `CO9 | analyze, using thermodynamic first principles, the life-cycle environmental and economic impacts of a proposed power plant | PO: 6 | Level: C4 | WK: 5 (D) | WP: 1 (D), 2 (D) | EA: — | PI: ${p6b} | SDG: — | Gap: — | Reason: v2.2 PO7 becomes v3 PO6; WK5 is named by the life-cycle and economic wording; WP1 because the wording names a first-principles thermodynamic analysis resting on in-depth engineering knowledge, and WP2 because environmental and economic impacts are weighed together; ${p6b} matches the life-cycle environmental analysis and its WK5 is carried; no SDG is proposed because the wording names no particular goal.`,
-    co10:`CO10 | analyze the steady-state performance of a two-stage vapor-compression refrigeration system with an intercooler | PO: 2 | Level: C4 | WK: 3 (D) | WP: 1 (D), 7 (D) | EA: — | PI: ${p2c} | SDG: — | Gap: — | Reason: PO2 and C4 are retained; WK3 because cycle analysis rests on thermodynamic fundamentals; WP1 because analyzing a cycle's steady-state performance plainly entails first-principles mass and energy balances resting on in-depth engineering knowledge, and WP7 because "two-stage … with an intercooler" names interacting components whose states are coupled through the intercooler, so the cycle must be analyzed as a system — the named content entails both, so they are tagged (D) rather than inferred, whereas a single-stage cycle analyzed by the textbook procedure names no interacting sub-systems and would justify no second WP on the same verb; ${p2c} matches first-principles analysis and its WK3 is carried, while the WK1 and WK2 it also cites are omitted because the cycle analysis is engineering science rather than natural science and its mathematics is routine, and WK4 because the wording names no specialist practice-area knowledge.`,
+    co9: `CO9 | analyze, using thermodynamic first principles, the life-cycle environmental and economic impacts of a proposed power plant | PO: 6 | Level: C4 | WK: 5 (D) | WP: 1 (D), 2 (D) | EA: — | PI: ${p6b} | SDG: — | Gap: [SDG] a life-cycle analysis of a power plant leads naturally to clean-energy and climate goals, but the wording names neither; a possible enhancement is to assess the plant against an emissions or net-zero target, which would bring in SDG 7 and SDG 13 | Reason: v2.2 PO7 becomes v3 PO6; WK5 is named by the life-cycle and economic wording; WP1 because the wording names a first-principles thermodynamic analysis resting on in-depth engineering knowledge, and WP2 because environmental and economic impacts are weighed together; ${p6b} matches the life-cycle environmental analysis and its WK5 is carried; no SDG is claimed because the wording names no particular goal.`,
+    co10:`CO10 | analyze the steady-state performance of a two-stage vapor-compression refrigeration system with an intercooler | PO: 2 | Level: C4 | WK: 3 (D) | WP: 1 (D), 7 (D) | EA: — | PI: ${p2c} | SDG: — | Gap: [SDG] a refrigeration system leads naturally to energy-efficiency and climate goals, but the wording names neither; a possible enhancement is to compare the cycle's energy use and its refrigerant's global-warming impact, which would bring in SDG 7 and SDG 13 | Reason: PO2 and C4 are retained; WK3 because cycle analysis rests on thermodynamic fundamentals; WP1 because analyzing a cycle's steady-state performance plainly entails first-principles mass and energy balances resting on in-depth engineering knowledge, and WP7 because "two-stage … with an intercooler" names interacting components whose states are coupled through the intercooler, so the cycle must be analyzed as a system — the named content entails both, so they are tagged (D) rather than inferred, whereas a single-stage cycle analyzed by the textbook procedure names no interacting sub-systems and would justify no second WP on the same verb; ${p2c} matches first-principles analysis and its WK3 is carried, while the WK1 and WK2 it also cites are omitted because the cycle analysis is engineering science rather than natural science and its mathematics is routine, and WK4 because the wording names no specialist practice-area knowledge.`,
     co11:`CO11 | explain the working principles of the proven renewable energy systems | PO: 6 | Level: C2 | WK: 4 (I) | WP: — | EA: — | PI: ${p6b} | SDG: 7 (D) | Gap: — | Reason: v2.2 PO7 becomes v3 PO6 and "comprehend" is replaced by the observable C2 verb "explain"; ${p6b} is proposed because the technical understanding built here is what a later life-cycle impact evaluation rests on, not because this CO performs that evaluation, so no WP is expected and there is no gap; WK5 cited by ${p6b} is omitted because the wording names no resource-use or environmental-impact content; SDG 7 is entailed by "renewable energy".`,
-    co12:`CO12 | list the standard safety codes applicable to pressure vessels | PO: 6 | Level: C1 | WK: 7 (D) | WP: — | EA: — | PI: — | SDG: — | Gap: [PO-alignment] no PO6 indicator is served, because every PO6 indicator requires analyzing or evaluating impacts and this CO does none of that; the CO appears to serve PO1 Engineering Knowledge, where it would carry ${p1c}, and a possible change is to map it there | Reason: PO6 and C1 are kept as the teacher's mapping, WK7 is named by the safety-code content, and no WP is proposed at recall level.`,
+    co12:`CO12 | list the standard safety codes applicable to pressure vessels | PO: 6 | Level: C1 | WK: 7 (D) | WP: — | EA: — | PI: — | SDG: — | Gap: [PO-alignment] no PO6 indicator is served, because every PO6 indicator requires analyzing or evaluating impacts and this CO does none of that; the CO appears to serve PO1 Engineering Knowledge, where it would carry ${p1c}, and a possible change is to map it there | Reason: PO6 and C1 are kept as the teacher's mapping, WK7 is named by the safety-code content, and no WP is proposed at recall level; no [SDG] gap is recorded because the CO appears to belong to PO1, where goals are not claimed.`,
     co13:`CO13 | select and apply a thermodynamic modeling tool to evaluate, from first principles, heat-recovery configurations for an existing plant under conflicting cost, emissions and space constraints | PO: 5 | Level: C5 | WK: 6 (R), 2 (I) | WP: 1 (D), 2 (D) | EA: — | PI: ${p5a} | SDG: — | Gap: — | Reason: PO5 and C5 are retained; WK6 carries over K6 from the Version 2.2 outline, and WK2 is inferred because the modeling tool rests on numerical methods; WP1 because the wording names a first-principles evaluation resting on in-depth engineering knowledge, and WP2 because cost, emissions and space pull against one another; ${p5a} matches the selection and use of a modeling tool and its WK2 and WK6 are both carried.`,
     co14:`CO14 | apply the beam bending equations to compute stresses in a stepped shaft | PO: 1 | Level: C3 | WK: 3 (D) | WP: — | EA: — | PI: ${p1b} | SDG: — | Gap: [Wording] ${p1b} is about solving complex problems with engineering fundamentals and this CO applies them, but the wording names no conflicting requirements, novelty or interacting sub-systems, so no second WP is justified; a possible enhancement is a shaft-design task with competing strength, weight and cost requirements, which would support WP1 and WP2 if adopted | Reason: PO1 and C3 are retained; WK3 because the outcome applies engineering fundamentals; ${p1b} matches the use of fundamentals and its WK3 is carried.`,
     co15:`CO15 | describe the stages of the composite curing cycle | PO: 1 | Level: C2 | WK: 4 (D) | WP: 1 (R), 7 (R) | EA: — | PI: ${p1c} | SDG: — | Gap: [Record-conflict] v2.2 claims P1 and P7 on a C2 outcome that describes a single process, where no complex-problem claim is supported; the claims are carried unchanged so the teacher can confirm or drop them | Reason: "describe" is kept at C2; P1 and P7 are carried over from the Version 2.2 outline as WP1 and WP7; WK4 is named by the curing content; ${p1c} is proposed because this CO builds the specialist knowledge later solution development rests on.`,
-    co16:`CO16 | Design and analysis of a helical compression spring | PO: 3 | Level: C5 | WK: 4 (D) | WP: — | EA: — | PI: ${p3d} | SDG: — | Gap: [Bloom] the noun-based statement cannot be turned into "design" or "evaluate" at C5 without deciding whether the intended learning is creation or judgment; the teacher could state which is meant | Reason: the original statement and C5 are kept because the noun phrase cannot become one verb without changing what is learned; WK4 is named by the machine-element design content; ${p3d} matches designing a component to stated requirements, and since ${p3d} does not ask for a complex problem and a single spring sized by the textbook procedure is not one, no WP is expected${p3w? `; WK5 cited by ${p3w} is not an issue because ${p3w} is not proposed` : ""}.`
+    co16:`CO16 | Design and analysis of a helical compression spring | PO: 3 | Level: C5 | WK: 4 (D) | WP: — | EA: — | PI: ${p3d} | SDG: — | Gap: [Bloom] the noun-based statement cannot be turned into "design" or "evaluate" at C5 without deciding whether the intended learning is creation or judgment; the teacher could state which is meant | Reason: the original statement and C5 are kept because the noun phrase cannot become one verb without changing what is learned; WK4 is named by the machine-element design content; ${p3d} matches designing a component to stated requirements, and since ${p3d} does not ask for a complex problem and a single spring sized by the textbook procedure is not one, no WP is expected; no [SDG] gap is recorded because sizing a single spring leads naturally to no particular goal${p3w? `; WK5 cited by ${p3w} is not an issue because ${p3w} is not proposed` : ""}.`
   };
 }
 function migPromptText(c){
@@ -6339,6 +6341,7 @@ function migPromptText(c){
   L.push("- Apart from flagged (R) records, no CO at C1 or C2 carries any WP.");
   L.push("- A — in WP has a [Wording] gap only where rule 4a calls for WP; a CO that builds knowledge or supplies a method has no gap.");
   L.push("- No EA unless the CO's own wording names a complex engineering activity.");
+  L.push("- Every CO on PO2, PO3 or PO6 with SDG: — has an [SDG] gap where its subject leads naturally to a goal, and none where it does not; a goal suggested in a Gap never appears in the SDG field.");
   L.push("- No WP7 on a single-element outcome unless inherited and flagged.");
   L.push("- No WP is justified by the action verb or the Bloom level alone.");
   L.push("- No WK5 is justified by the presence of design alone.");
@@ -6412,9 +6415,10 @@ function migRewritePromptText(c){
   L.push("R5. ASSESSMENT. Every rewritten line names, in the Assessment field, the assessment task the teacher must set to show that students achieve the new claim — concrete enough to write an examination question or assignment brief from: what students are given and what they must produce. Where the teacher's note contradicts a rewrite, or a rewrite would need a topic the course does not cover, do not rewrite: return the current proposal unchanged, with Closes: — and Assessment: —, and give the reason in the Reason field.");
   L.push("R6. A [Record-conflict] gap: either rewrite so that the inherited record becomes a valid Version 3 claim (for example a level and wording that genuinely support WP1 and WP7 on a system of interacting parts), or return the CO unchanged so that the teacher can confirm or drop the record. Never remove an inherited attribute yourself.");
   L.push("R7. A partial fix is allowed. Closes lists the gap types the rewrite closes; the Gap field states what is left, with its type label, or —.");
+  L.push("R8. An [SDG] gap is closed only by wording that makes the goal part of what students do and are assessed on — for example comparing energy use, emissions or recyclability — never by naming the goal alone. Use the goal the gap or the teacher's note names; it is then claimed (D) under rule 7.");
   L.push("");
   L.push(...migGapLines());
-  L.push("In this step the ALIGNMENT GAP labels describe only what a rewrite leaves open; rules R1–R7 decide what the statement, the level and the PO may change.");
+  L.push("In this step the ALIGNMENT GAP labels describe only what a rewrite leaves open; rules R1–R8 decide what the statement, the level and the PO may change.");
   L.push("");
   L.push("SELF-CHECK before you write the output:");
   L.push("- One line for each CO listed above, and no line for any other CO.");
@@ -6426,6 +6430,7 @@ function migRewritePromptText(c){
   L.push("- No PO change without a [PO-alignment] gap.");
   L.push("- Every rewritten line has an Assessment task; every unchanged line has Closes: — and Assessment: —.");
   L.push("- Every proposed PO has a PI, and the rule 6c comparison is done for each PI.");
+  L.push("- An SDG on a rewritten line is plainly entailed by what students do in the new wording, never added by name alone.");
   L.push("- No Reason or Gap cites a rule number or mentions a committee.");
   L.push("");
   L.push(MIG_PLAIN_NOTE);
@@ -6471,7 +6476,7 @@ function migGapText(val){
   const t=String(val||"").trim();
   return /^(?:[—–-]+|none\.?|n\/?a)?$/i.test(t)? "" : t;
 }
-const MIG_GAP_TYPES = ["Wording","Bloom","PO-alignment","Foundational","Record-conflict"];
+const MIG_GAP_TYPES = ["Wording","Bloom","PO-alignment","SDG","Record-conflict","Foundational"];   // Foundational: older proposals only
 function migGapTypes(gap){
   const out=[], norm=s=>String(s).toLowerCase().replace(/[^a-z]/g,"");
   String(gap||"").replace(/\[\s*([A-Za-z][A-Za-z \-]*?)\s*\]/g, (_,t)=>{
@@ -6628,6 +6633,8 @@ function migRefereeFlags(c, co){
         : `The PO${pp} statement cites WK${cited.join(", WK")}; this CO claims WK${(r.wk||[]).join(", WK")}. Worth checking the mapping.`}); });
   (r.sdg||[]).length && (r.po||[]).every(p=>[2,3,6].indexOf(p)<0) && f.push({sev:"warn", text:"SDGs proposed on a PO other than 2, 3 or 6 — keep only if the course will teach and assess them."});
   if((r.sdg||[]).length>3) f.push({sev:"warn", text:"More than three SDGs — claim narrowly."});
+  if(gt.indexOf("SDG")>=0 && pos.length && pos.every(p=>[2,3,6].indexOf(p)<0))
+    f.push({sev:"info", text:`An [SDG] gap on PO${pos.join(", PO")} — goals are claimed only on PO2, PO3 or PO6.`});
   if(r.wk9) f.push({sev:"info", text:"WK9 proposed — new in Version 3; confirm this CO actually teaches ethics, inclusion or diversity."});
   if((r.po||[]).length && !(r.pi||[]).length && r.fromAI){
     /* A CO mapped to a PO must contribute to at least one of that PO's indicators, or the mapping
@@ -6681,7 +6688,7 @@ function migRefereeFlags(c, co){
   else if(lv && lv[1]!==dom)
     f.push({sev:"warn", text:`Domain changed from ${dom}${curLvl} to ${lv[1]}${lv[2]} — the rules say keep the recorded level.`});
   if(r.gap && !gt.length)
-    f.push({sev:"info", text:"The Gap names no type — it should begin with [Wording], [Bloom], [PO-alignment] or [Record-conflict]."});
+    f.push({sev:"info", text:"The Gap names no type — it should begin with [Wording], [Bloom], [PO-alignment], [SDG] or [Record-conflict]."});
   return f;
 }
 /* The indicators of every proposed PO, offered as chips: correcting a missing one takes a
@@ -6753,12 +6760,14 @@ function migRwUndo(coId){
 }
 /* The example shown in an empty note box, matched to what that kind of gap needs to know: a task
    with its limits ([Wording]), the thinking students actually do ([Bloom]), what the work really is
-   ([PO-alignment]), or whether the course has a whole-system task at all ([Record-conflict]). Generic mechanical examples, not one course's. */
+   ([PO-alignment]), the sustainability side students actually work on ([SDG]), or whether the course
+   has a whole-system task at all ([Record-conflict]). Generic mechanical examples, not one course's. */
 const MIG_RW_NOTE_EXAMPLES = [
   ["Record-conflict", "e.g., students analyze a whole system whose parts affect one another — or: only one part at a time"],
   ["PO-alignment",    "e.g., students list the applicable codes, then check a given design against them"],
   ["Bloom",           "e.g., students work out three options and judge which best meets the stated requirement"],
-  ["Wording",         "e.g., students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters"]];
+  ["Wording",         "e.g., students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters"],
+  ["SDG",             "e.g., students compare the energy use, emissions or recyclability of two design options"]];
 function migRwNoteExample(gap){
   const t=migGapTypes(gap), hit=MIG_RW_NOTE_EXAMPLES.find(([k])=>t.indexOf(k)>=0);
   return hit? hit[1] : "e.g., what students are given, and what they have to produce";
@@ -6828,7 +6837,7 @@ function v22ConvertCard(c){
           <label class="fld">EA <input class="di" style="width:80px" value="${esc((r.ea||[]).join(", "))}" onchange="migSet('${co.id}','ea',this.value)"></label>
           <label class="fld">SDG <input class="di" style="width:90px" value="${esc((r.sdg||[]).join(", "))}" onchange="migSet('${co.id}','sdg',this.value)"></label>
         </div>
-        <label class="fld" style="grid-column:1 / -1">Alignment gap <span style="font-weight:400;color:var(--muted);font-size:11px">([Wording], [Bloom], [PO-alignment], [Foundational] or [Record-conflict], then one sentence — leave empty for none)</span>
+        <label class="fld" style="grid-column:1 / -1">Alignment gap <span style="font-weight:400;color:var(--muted);font-size:11px">([Wording], [Bloom], [PO-alignment], [SDG] or [Record-conflict], then one sentence — leave empty for none)</span>
           <textarea class="di" rows="2" style="width:100%" onchange="migSet('${co.id}','gap',this.value)">${esc(r.gap||"")}</textarea></label>
       </div></td></tr>`:""}`;
   }).join("");
@@ -6847,7 +6856,7 @@ function v22ConvertCard(c){
       </div>
       <div style="flex:1;min-width:260px;background:#f4faf8;border:1px solid var(--border);border-radius:10px;padding:10px 12px">
         <div style="font-weight:700;color:var(--primary-dark)">2 · Paste the proposal back</div>
-        <textarea id="migPaste" class="di" rows="3" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin:6px 0" placeholder="CO1 | … | PO: 1 | Level: C2 | WK: 4 (D) | WP: — | EA: — | PI: 1c | SDG: — | Gap: [Foundational] … | Reason: …"></textarea>
+        <textarea id="migPaste" class="di" rows="3" style="width:100%;font-family:ui-monospace,monospace;font-size:11.5px;margin:6px 0" placeholder="CO1 | … | PO: 3 | Level: C5 | WK: 4 (D) | WP: — | EA: — | PI: 3a | SDG: — | Gap: [SDG] … | Reason: …"></textarea>
         <button class="btn small secondary" onclick="migReadProposal()">⬆ Read the proposal</button>
       </div>
       <div style="flex:1;min-width:260px;background:#f4faf8;border:1px solid var(--border);border-radius:10px;padding:10px 12px">
