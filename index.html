@@ -1840,7 +1840,7 @@ function openNewCourse(){
   toast("New course added — fill in the details");
 }
 function deleteCourse(){
-  if(IS_EMBED){ alert("This course can't be deleted from here — it's managed by the OBE File Manager."); return; }
+  if(IS_EMBED){ embedDeleteCourse(); return; }   // this window is one offering: clears its OCM data on the OBE Drive
   const c = activeCourse(); if(!c) return;
   if(!confirm(`Delete course ${c.code||"(untitled)"} and ALL its data? This cannot be undone.`)) return;
   state.courses = state.courses.filter(x=>x.id!==c.id);
@@ -9311,7 +9311,9 @@ function toggleGuide(tab){
    Each OCM_SAVE_JSON carries a seq (echoed in its result) and, for "Keep
    mine", force:true; a result may say conflict:true (the course was saved
    elsewhere since this window loaded it — see embedEnterConflict()), and
-   {type:"OCM_RELOAD"} asks for the saved version as a fresh OCM_INIT. The
+   {type:"OCM_RELOAD"} asks for the saved version as a fresh OCM_INIT, and
+   {type:"OCM_DELETE_JSON"} ("Delete This Course") is answered by
+   {type:"OCM_DELETE_JSON_RESULT", success, deleted, conflict, error}. The
    parent's × sends {type:"OCM_FLUSH"}; the reply {type:"OCM_FLUSHED"} comes
    after any pending save has been posted.
    "Start from a Version 2.2 Course Outline" posts
@@ -9458,14 +9460,53 @@ function embedLoadSaved(){
   if(!confirm("Load the version saved on the OBE Drive?\n\nThis window's unsaved changes are discarded — use \"Download my version\" first if you need them.")) return;
   embedPostToParent({ type:"OCM_RELOAD" });
 }
+/* "Delete This Course" here: this window is one offering, so deleting it means removing its OCM data
+   from the OBE Drive (deleteOCMCourseJson() in Code.gs — trashed, restorable by the coordinator) and
+   starting over on an empty course. Autosave is held while the request is out — a save racing the
+   delete would bring the file back — and the empty course is NOT saved afterwards, for the same reason:
+   the next real edit starts a new file. */
+let embedDeleting = false, embedDeleteTimer = null;
+function embedDeleteCourse(){
+  if(embedDeleting) return;
+  if(embedConflict){ alert("This course was saved from somewhere else after this window loaded it. Choose which version to keep in the 📁 OBE Drive menu first, then delete."); return; }
+  const c = activeCourse(); if(!c) return;
+  if(!confirm(`Delete everything entered in OCM for ${c.code||embedCourseCode} — ${embedSemesterName}?\n\nCOs and mappings, T&L, assessments, students, marks, CQI and the documents' details are all removed, and this window starts over with an empty course. Documents already saved to the OBE Drive folders are not affected.\n\nYou can't undo this from here — the OBE coordinator can restore the data from Google Drive's trash within 30 days.`)) return;
+  embedDeleting = true; embedReady = false;
+  clearTimeout(embedTimer); embedTimer = null;
+  toast("Deleting this course's OCM data…");
+  clearTimeout(embedDeleteTimer);
+  embedDeleteTimer = setTimeout(()=>{   // a File Manager too old to know the request never answers
+    if(!embedDeleting) return;
+    embedDeleting = false; embedReady = true;
+    alert("Couldn't delete — the OBE File Manager didn't respond. Reload it and try again.");
+  }, 30000);
+  embedPostToParent({ type:"OCM_DELETE_JSON" });
+}
+function embedDeleteDone(msg){
+  if(!embedDeleting) return;
+  clearTimeout(embedDeleteTimer);
+  embedDeleting = false; embedReady = true;
+  if(msg.success){
+    const fresh = embedFreshCourse();
+    state.courses = [fresh]; state.activeCourseId = fresh.id;
+    embedDirty = false; embedConflict = false; window._v22 = null;
+    refresh(); updateFileChip(); showTab("course");
+    toast(msg.deleted === false? "Nothing was saved for this course yet — it starts empty" : "Deleted — this course's OCM data has been removed");
+    return;
+  }
+  if(msg.conflict){ embedEnterConflict(msg.savedAt); return; }   // nothing deleted: someone saved since this window loaded it
+  updateFileChip();
+  alert("Couldn't delete: " + (msg.error || "unknown error"));
+}
 function embedInit(){
   document.title = "OBE Course Manager" + (embedCourseCode? " — " + embedCourseCode : "");
   // Embed mode always represents exactly the one launch course (see
   // OCM_INIT below) — hide the always-visible ways to add/switch away
-  // from it. openNewCourse()/deleteCourse()/switchCourse() are also guarded
-  // directly (belt-and-braces for any other entry point into them, e.g.
-  // from the Dashboard/Course tabs); startFromV22() instead becomes a
-  // converter for this one course (see embedV22Open()).
+  // from it. openNewCourse()/switchCourse() are also guarded directly
+  // (belt-and-braces for any other entry point into them, e.g. from the
+  // Dashboard/Course tabs); startFromV22() instead becomes a converter for
+  // this one course (see embedV22Open()), and deleteCourse() clears this
+  // offering's OCM data (see embedDeleteCourse()).
   const courseSelectEl = document.getElementById("courseSelect");
   if(courseSelectEl) courseSelectEl.style.display = "none";
   const newCourseBtn = document.querySelector('.header-right button[onclick="openNewCourse()"]');
@@ -10015,6 +10056,8 @@ window.addEventListener("message", function(event){
     // parent sees that and keeps the window open.
     if(embedReady && !embedConflict && (embedTimer || embedDirty)) embedWriteNow();
     embedPostToParent({ type:"OCM_FLUSHED", conflict: embedConflict });
+  } else if(msg.type === "OCM_DELETE_JSON_RESULT"){
+    embedDeleteDone(msg);
   } else if(msg.type === "OCM_RELOAD_RESULT"){
     if(!msg.success) toast("Couldn't load the saved version from the OBE Drive — try again");
   } else if(msg.type === "OCM_CONVERT_SOURCES"){
