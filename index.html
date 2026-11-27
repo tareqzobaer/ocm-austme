@@ -6221,6 +6221,9 @@ const MIG_CEP_RE = /complex[^.]*?problem/i;
 function piIsCEP(txt){ return MIG_CEP_RE.test(String(txt||"")); }
 /* The Reason and Gap are shown to the teacher, who never sees the prompt: no rule numbers, no committee. */
 const MIG_PLAIN_NOTE = "PLAIN WORDS. The Reason and Gap fields are read by the teacher, who never sees these instructions. Explain in plain words: never cite a rule number or a section of this prompt, and do not mention a committee.";
+/* One CO per line: a reply that carries one CO's analysis onto another's line is caught by the readers
+   only when it repeats a CO number, so the prompts ask for it directly. */
+const MIG_ONE_CO_NOTE = "ONE CO PER LINE. Write each line from that CO alone: its own statement, attributes, gap and reason. Never carry wording, attributes or reasons over from another CO, and never write two lines for the same CO.";
 const MIG_FRAMEWORKS_NOTE = "The frameworks measure different things and are not interchangeable: Bloom level describes the cognitive demand on the student; WK the nature and depth of knowledge; WP the characteristics of the engineering problem; EA the characteristics of the engineering activity; PI the contribution to program-level performance; SDG sustainable-development relevance. Any Bloom-level restriction in this prompt is a departmental mapping convention, not a BAETE attribute definition.";
 /* A CO's Version 2.2 level as a tag — "C3", "A2" … */
 function migV22Lvl(co){
@@ -6296,7 +6299,7 @@ function migGapLines(){
     " [PO-alignment] the CO serves none of its PO's indicators.",
     " [SDG] the CO is on PO2, PO3 or PO6 and its subject leads naturally to a Sustainable Development Goal, but its wording names none (rule 7a).",
     " [Record-conflict] an inherited v2.2 attribute conflicts with Version 3 rules or the recorded level (rule 4d).",
-    "Join two labels with + if both apply. Give ONE possible enhancement (a task, a change of scope or emphasis, or a way to settle a conflict) for the teacher to consider. Where the gap includes [SDG], the enhancement names the goal by number; one enhancement may serve two labels, for example a design task whose competing requirements include emissions. The enhancement is a suggestion only: never apply it to the line, never raise the level, never add its attributes to any field. A CO with nothing to flag — including a C1 or C2 CO that builds knowledge for its indicator — has Gap: —."];
+    "Join two labels with + if both apply, each in its own brackets, for example [Bloom] + [SDG]. Give ONE possible enhancement (a task, a change of scope or emphasis, or a way to settle a conflict) for the teacher to consider. Where the gap includes [SDG], the enhancement names the goal by number; one enhancement may serve two labels, for example a design task whose competing requirements include emissions. The enhancement is a suggestion only: never apply it to the line, never raise the level, never add its attributes to any field. A CO with nothing to flag — including a C1 or C2 CO that builds knowledge for its indicator — has Gap: —."];
 }
 /* Example labels are taken from the set actually loaded — a hard-coded "6f" is wrong for a set
    whose PO6 stops at 6c, and an example citing a label the model has just been told does not
@@ -6368,11 +6371,13 @@ function migPromptText(c){
   L.push("- Rule 6c comparison done for each PI.");
   L.push("- No Reason contains the words \"only if\" about an attribute you have proposed.");
   L.push("- No Reason or Gap cites a rule number or mentions a committee.");
+  L.push("- Each line describes only the CO with its number, and no CO number appears twice.");
   L.push(raise
     ? "- No level has been raised or lowered except under rule 4g, and no statement has been rewritten beyond rules 4g and 5."
     : "- No level has been raised or lowered, and no statement has been rewritten beyond rule 5.");
   L.push("");
   L.push(MIG_PLAIN_NOTE);
+  L.push(MIG_ONE_CO_NOTE);
   L.push("");
   L.push("OUTPUT — exactly one line per CO, in this order, no other text before or after the block, no markdown table:");
   L.push("CO<n> | <proposed statement> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Gap: <[type] one sentence with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
@@ -6440,7 +6445,7 @@ function migRewritePromptText(c){
   L.push("In this step the ALIGNMENT GAP labels describe only what a rewrite leaves open; rules R1–R8 decide what the statement, the level and the PO may change.");
   L.push("");
   L.push("SELF-CHECK before you write the output:");
-  L.push("- One line for each CO listed above, and no line for any other CO.");
+  L.push("- One line for each CO listed above, no line for any other CO, and nothing carried over from one CO to another.");
   L.push("- Every rewritten statement keeps the CO's subject matter and adds nothing that the teacher's note or the gap's enhancement does not support.");
   L.push("- Every attribute on a rewritten line is justified by the new wording (D) or inherited (R); no (I) on WP, EA or SDG; no (E) anywhere.");
   L.push("- Apart from inherited records left for the teacher to confirm, every WP set has WP1 and at least one more, or is —, and no line at C1 or C2 carries any WP.");
@@ -6453,6 +6458,7 @@ function migRewritePromptText(c){
   L.push("- No Reason or Gap cites a rule number or mentions a committee.");
   L.push("");
   L.push(MIG_PLAIN_NOTE);
+  L.push(MIG_ONE_CO_NOTE);
   L.push("");
   L.push("OUTPUT — exactly one line per CO listed, in this order, no other text before or after the block, no markdown table, and no | character inside any field:");
   L.push("CO<n> | <rewritten statement, or the current one if unchanged> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Closes: <[type] + [type], or —> | Assessment: <the assessment task, or —> | Gap: <[type] what is left, with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
@@ -6485,6 +6491,9 @@ function copyMigPrompt(){ const c=activeCourse(); if(!c) return; copyPromptText(
 /* The claim basis the prompt asks for on every WK/WP/EA/SDG number — "5 (D), 7 (R)" → {5:"D",7:"R"}:
    R inherited record, D direct textual support, I disciplinary inference (WK only), E proposed
    enhancement (never a valid claim — the referee says so rather than dropping it silently). */
+function migDupMsg(dups){
+  return `The reply has more than one line for ${dups.join(", ")}.\n\nThe AI may have repeated a line or mixed two COs together. Remove the extra line, or ask the AI again, then read the reply once more.\n\nNothing has been changed.`;
+}
 function migTagsIn(val){
   const out={};
   String(val||"").replace(/(\d+)\s*\(\s*([RDIE])\s*\)/gi, (_,n,t)=>{ out[+n]=t.toUpperCase(); return _; });
@@ -6498,9 +6507,12 @@ function migGapText(val){
 const MIG_GAP_TYPES = ["Wording","Bloom","PO-alignment","SDG","Record-conflict","Foundational"];   // Foundational: older proposals only
 function migGapTypes(gap){
   const out=[], norm=s=>String(s).toLowerCase().replace(/[^a-z]/g,"");
-  String(gap||"").replace(/\[\s*([A-Za-z][A-Za-z \-]*?)\s*\]/g, (_,t)=>{
-    const k=MIG_GAP_TYPES.find(x=>norm(x)===norm(t));
-    if(k && out.indexOf(k)<0) out.push(k); return _; });
+  /* "[Bloom] + [SDG]" as asked, and also "[Bloom+SDG]", "[Bloom, SDG]" or "[Bloom and SDG]". */
+  String(gap||"").replace(/\[([^\]]+)\]/g, (_,inner)=>{
+    inner.split(/\s*(?:\+|,|&|\/|\band\b)\s*/i).forEach(t=>{
+      const k=MIG_GAP_TYPES.find(x=>norm(x)===norm(t));
+      if(k && out.indexOf(k)<0) out.push(k); });
+    return _; });
   return out;
 }
 /* Keep a basis tag only while its number is still claimed — an edit by hand drops the tag with the number. */
@@ -6509,8 +6521,10 @@ function migPruneBasis(r){
   ["wk","wp","ea","sdg"].forEach(g=>{ const b=r.basis[g]; if(!b) return;
     Object.keys(b).forEach(k=>{ if((r[g]||[]).indexOf(+k)<0) delete b[k]; }); });
 }
+/* dups: CO numbers with more than one line in the reply. The AI may have repeated a line or mixed two
+   COs together, and silently keeping either line hides that, so the readers stop and say so. */
 function migParseProposal(text, c){
-  const rows={}; const errs=[];
+  const rows={}; const errs=[]; const dups=[];
   String(text||"").split(/\r?\n/).forEach(line=>{
     const m=/^\s*\**\s*CO\s*(\d+)\s*\**\s*\|(.*)$/i.exec(line); if(!m) return;
     const idx=+m[1]-1; const co=c.cos[idx]; if(!co){ errs.push("CO"+(idx+1)+" is not in this course"); return; }
@@ -6534,14 +6548,16 @@ function migParseProposal(text, c){
     });
     migPruneBasis(r);
     if(!r.statement) r.statement=co.statement||"";
+    if(rows[co.id] && dups.indexOf("CO"+(idx+1))<0) dups.push("CO"+(idx+1));
     rows[co.id]=r;
   });
-  return { rows, errs };
+  return { rows, errs, dups };
 }
 function migReadProposal(){
   const c=activeCourse(); if(!c) return;
   const ta=document.getElementById("migPaste"); const txt=ta? ta.value : "";
-  const { rows, errs } = migParseProposal(txt, c);
+  const { rows, errs, dups } = migParseProposal(txt, c);
+  if(dups.length){ alert(migDupMsg(dups)); return; }
   const n=Object.keys(rows).length;
   if(!n){ alert("No CO lines were recognised.\n\nEach line must begin with CO1, CO2 … and separate its fields with |, as the prompt's OUTPUT section shows."); return; }
   const m=migOf(c);
@@ -6586,9 +6602,9 @@ function migRefereeFlags(c, co){
   ["wk","wp","ea","sdg"].forEach(g=>{
     const tags=basis[g]||{};
     Object.keys(tags).forEach(kk=>{ const k=+kk, t=tags[kk]; if((r[g]||[]).indexOf(k)<0) return;
-      if(t==="E") f.push({sev:"danger", text:`${PRE[g]}${k} is tagged (E) — a proposed enhancement is not in the CO as written and belongs in the Gap field only. Remove it from the claim, or adopt the enhancement deliberately and say so on the CO Modification Request Form.`});
-      else if(t==="I" && g!=="wk") f.push({sev:"danger", text:`${PRE[g]}${k} is tagged (I). Disciplinary inference is allowed for WK only — ${g==="sdg"?"a goal":"a complex-problem or activity attribute"} needs the CO's own wording (D)${g==="sdg"?"":" or the Version 2.2 record (R)"}.`});
-      else if(t==="R" && rec[g].indexOf(k)<0) f.push({sev:"warn", text:`${PRE[g]}${k} is tagged (R), but the Version 2.2 record ${g==="sdg"?"carries no SDGs":"has no "+P22[g]+k} — an inherited tag must match the record.`});
+      if(t==="E") f.push({sev:"danger", text:`${PRE[g]}${k} is given as a suggested enhancement — that is not in the CO as written, so it belongs only in the Gap's suggestion. Remove it from the claim, or adopt the enhancement deliberately and say so on the CO Modification Request Form.`});
+      else if(t==="I" && g!=="wk") f.push({sev:"danger", text:`${PRE[g]}${k} is inferred from the subject, not from the CO's wording. Only WK may be inferred — ${g==="sdg"?"a goal":"a complex-problem or activity attribute"} needs the CO's own wording${g==="sdg"?"":" or the Version 2.2 outline"}.`});
+      else if(t==="R" && rec[g].indexOf(k)<0) f.push({sev:"warn", text:`${PRE[g]}${k} is given as carried over from the Version 2.2 outline, but that outline ${g==="sdg"?"has no SDGs":"has no "+P22[g]+k}.`});
     });
   });
   ["wk","wp","ea"].forEach(g=>{ const lost=rec[g].filter(k=>(r[g]||[]).indexOf(k)<0);
@@ -6597,12 +6613,12 @@ function migRefereeFlags(c, co){
      removed or patched (rule 4d) — once flagged [Record-conflict] it is the committee's to resolve. */
   const inheritedWP = wp.length>0 && wp.every(k=>rec.wp.indexOf(k)>=0);
   const asRecord = inheritedWP && gt.indexOf("Record-conflict")>=0;
-  const flagIt = inheritedWP? " It is inherited from the Version 2.2 record: keep it as (R) and flag it [Record-conflict] in the Gap." : "";
+  const flagIt = inheritedWP? " It comes from the Version 2.2 outline: keep it and flag it [Record-conflict] in the Gap." : "";
   if(wp.length && wp.indexOf(1)<0) f.push(asRecord
-    ? {sev:"warn", text:"Inherited WP without WP1, carried as record and flagged Record-conflict — Table 6.2 needs WP1 <i>and</i> some of WP2–WP7, so confirm the claim or drop it."}
+    ? {sev:"warn", text:"WP without WP1, carried over from the Version 2.2 outline and flagged [Record-conflict] — Table 6.2 needs WP1 <i>and</i> some of WP2–WP7, so confirm the claim or drop it."}
     : {sev:"danger", text:"WP claimed without WP1 — Table 6.2 defines a complex problem as WP1 <i>and</i> some or all of WP2–WP7."+flagIt});
   else if(wp.length===1 && wp[0]===1) f.push(asRecord
-    ? {sev:"warn", text:"WP1 alone, inherited from the Version 2.2 record and flagged Record-conflict — not a complex problem under Table 6.2 until the attribute that makes it complex is added, or the claim is dropped."}
+    ? {sev:"warn", text:"WP1 alone, carried over from the Version 2.2 outline and flagged [Record-conflict] — not a complex problem under Table 6.2 until the attribute that makes it complex is added, or the claim is dropped."}
     : {sev:"danger", text:"WP1 alone is not a complex engineering problem — Table 6.2 requires WP1 <b>and</b> at least one of WP2–WP7. Add the attribute the wording justifies, or claim none."+flagIt});
   if(wp.length>2 && !inheritedWP)
     f.push({sev:"info", text:`${wp.length} WP attributes — more than two is unusual. Check each is supported by the wording itself, not by the verb or the level.`});
@@ -6614,7 +6630,7 @@ function migRefereeFlags(c, co){
   const lowCog = propDom==="C" && propLvl>0 && propLvl<CEP_MIN_LEVEL;
   if(lowCog && wp.length)
     f.push(asRecord
-      ? {sev:"warn", text:`Inherited WP on a ${propDom}${propLvl} outcome, carried as record and flagged Record-conflict. The departmental convention puts a complex-problem claim at Apply (C3) or above, so confirm the claim or drop it; no further WP may be added at this level.`}
+      ? {sev:"warn", text:`WP carried over from the Version 2.2 outline on a ${propDom}${propLvl} outcome, flagged [Record-conflict]. The departmental convention puts a complex-problem claim at Apply (C3) or above, so confirm the claim or drop it; no further WP may be added at this level.`}
       : {sev:"danger", text:`A complex-problem claim at ${propDom}${propLvl}. The departmental convention puts a complex-problem claim at Apply (C3) or above — WP1 needs a first-principles analytical approach, and nothing is solved at Remember or Understand. Either the level is understated, or the WP claim belongs to a later outcome.`+flagIt});
   /* Complex-problem claims follow the CO's indicators, not its PO. WP is expected only where an
      indicator the CO carries is about complex engineering problems (piIsCEP) and the CO itself works
@@ -6752,7 +6768,8 @@ function migRwSet(coId, field, val){
 function migReadRewrites(){
   const c=activeCourse(); if(!c) return;
   const ta=document.getElementById("migRwPaste"); const txt=ta? ta.value : "";
-  const { rows } = migParseProposal(txt, c);
+  const { rows, dups } = migParseProposal(txt, c);
+  if(dups.length){ alert(migDupMsg(dups)); return; }
   if(!Object.keys(rows).length){ alert("No CO lines were recognised.\n\nEach line must begin with CO1, CO2 … and separate its fields with |, as the rewrite prompt's OUTPUT section shows."); return; }
   const m=migOf(c), norm=s=>String(s||"").replace(/\s+/g," ").trim().toLowerCase();
   let done=0, kept=0, skipped=0;
@@ -6841,7 +6858,7 @@ function v22ConvertCard(c){
       <td style="text-align:center">${migAttrCell(r,"wp","WP")}</td>
       <td style="text-align:center">${migAttrCell(r,"ea","EA")}</td>
       <td style="text-align:center">${migAttrCell(r,"sdg","")}</td>
-      <td style="font-size:11.5px;line-height:1.45">${f.length? f.map(x=>`<div style="color:${sevCol[x.sev]}">${x.sev==="danger"?"⛔":x.sev==="warn"?"⚠":"ℹ"} ${x.text}</div>`).join("") : '<span style="color:#2e8b57">✓ no issues</span>'}${r.rewritten? `<div style="color:var(--primary-dark);margin-top:3px"><b>Rewritten</b> on your request · closes ${esc(r.closes||"—")} · assessed by: ${esc(r.assessedBy||"— not stated")}</div>`:""}${r.gap? `<div style="color:#7a4b00;margin-top:3px"><b>Gap</b> ${esc(r.gap)}</div>`:""}${r.reason? `<div style="color:var(--muted);margin-top:3px">${esc(r.reason)}</div>`:""}</td>
+      <td style="font-size:11.5px;line-height:1.45">${f.length? f.map(x=>`<div style="color:${sevCol[x.sev]}">${x.sev==="danger"?"⛔":x.sev==="warn"?"⚠":"ℹ"} ${x.text}</div>`).join("") : '<span style="color:#2e8b57">✓ no issues</span>'}${r.rewritten? `<div style="color:var(--primary-dark);margin-top:3px"><b>Rewritten</b> on your request · closes ${esc(r.closes||"—")} · assessed by: ${esc(r.assessedBy||"— not stated")}</div>`:""}${migBasisHtml(r)}${r.gap? `<div style="color:#7a4b00;margin-top:3px"><b>Gap</b> ${esc(r.gap)}</div>`:""}${r.reason? `<div style="color:var(--muted);margin-top:3px">${esc(r.reason)}</div>`:""}</td>
       <td class="no-print" style="white-space:nowrap"><button class="icon-btn" title="Edit this proposal" onclick="migEditToggle('${co.id}')">✎</button></td>
     </tr>
     ${editing? `<tr><td colspan="9" style="background:#f4faf8">
@@ -6880,11 +6897,11 @@ function v22ConvertCard(c){
       </div>
       <div style="flex:1;min-width:260px;background:#f4faf8;border:1px solid var(--border);border-radius:10px;padding:10px 12px">
         <div style="font-weight:700;color:var(--primary-dark)">3 · Review, then send it on</div>
-        <p style="font-size:12px;margin:4px 0 8px;line-height:1.45">OCM checks every line — the PO7 trap, WP without WP1, SDGs on the wrong PO, indicators outside the set, a changed level, an unmeasurable verb, claim tags that break the rules ((I) on WP/EA/SDG, (E) anywhere, (R) not in the record), inherited attributes dropped, and missing gaps. ✎ edits a row; untick to leave a CO out.</p>
+        <p style="font-size:12px;margin:4px 0 8px;line-height:1.45">OCM checks every line — the PO7 trap, WP without WP1, SDGs on the wrong PO, indicators outside the set, a changed level, an unmeasurable verb, an attribute claimed on the wrong basis (inferred where the wording is needed, only a suggestion, or said to come from the old outline when it does not), attributes of the old outline dropped, and missing gaps. ✎ edits a row; untick to leave a CO out.</p>
         <div class="btn-row" style="margin:0"><button class="btn small secondary" onclick="migDraftComod()">📝 Draft modification rows (${n})</button> <button class="btn small" onclick="migAccept()">✔ Accept &amp; start the v3 course</button></div>
       </div>
     </div>
-    ${hasAI? "" : `<p class="hint" style="margin:0 0 6px">Until a proposal is pasted, the table shows OCM's own mechanical draft — the PO correspondence and positional relabelling only, tagged (R). The AI adds the judgement: wording, indicators, SDGs and alignment gaps.</p>`}
+    ${hasAI? "" : `<p class="hint" style="margin:0 0 6px">Until a proposal is pasted, the table shows OCM's own mechanical draft — the PO correspondence and the old outline's K, P and A carried over as WK, WP and EA. The AI adds the judgement: wording, indicators, SDGs and alignment gaps.</p>`}
     <div class="tbl-wrap"><table class="tbl" style="font-size:12.5px">
       <thead><tr><th>CO</th><th>Proposed statement</th><th>PO (indicators)</th><th>WK</th><th>WP</th><th>EA</th><th>SDG</th><th style="min-width:220px">Checks</th><th class="no-print"></th></tr></thead>
       <tbody>${rows}</tbody></table></div>
@@ -6910,8 +6927,19 @@ function migPropose(c){
 }
 /* "WK5 (D), WK6 (R)" — each claimed number with the basis the proposal gave it, where it gave one. */
 function migAttrCell(r, g, pre){
-  const b=(r.basis&&r.basis[g])||{};
-  return esc((r[g]||[]).map(k=>pre+k+(b[k]? " ("+b[k]+")" : "")).join(", ")||"—");
+  return esc((r[g]||[]).map(k=>pre+k).join(", ")||"—");
+}
+/* Why each attribute is claimed, in words, for the Checks column. The AI tags every WK/WP/EA/SDG
+   number (R record, D wording, I inferred, E enhancement); the letters stay out of sight, because a
+   reader sees the claims, not the prompt. A number with no tag was added or kept without a reason. */
+const MIG_BASIS_WORDS = { R:"carried over from the Version 2.2 outline", D:"named or plainly implied by the CO's wording",
+  I:"not in the wording, but usual for the subject", E:"a suggested enhancement, not in the CO as written", "":"no reason given" };
+function migBasisHtml(r){
+  const groups={};
+  [["wk","WK"],["wp","WP"],["ea","EA"],["sdg","SDG "]].forEach(([g,pre])=>{ const b=(r.basis&&r.basis[g])||{};
+    (r[g]||[]).forEach(k=>{ const t=MIG_BASIS_WORDS[b[k]]!==undefined? (b[k]||"") : ""; (groups[t]=groups[t]||[]).push(pre+k); }); });
+  const parts=["R","D","I","E",""].filter(t=>groups[t]).map(t=>`${groups[t].join(", ")} — ${MIG_BASIS_WORDS[t]}`);
+  return parts.length? `<div style="color:var(--muted);margin-top:3px"><b>Why claimed</b> ${parts.map(esc).join("; ")}</div>` : "";
 }
 function migFindings(c, co){
   const f=[]; const r=migOf(c).rows[co.id]||{};
