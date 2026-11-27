@@ -639,6 +639,16 @@ const INST_DEFAULT = {
        "organizing programs in science, engineering, business, and social science including teachers’ training for awarding degrees, diplomas, and certificates of proficiency at all levels; and\n"+
        "gradually expanding programs as per the rules and regulations of the Private University Act, 2010 in light with the local and global demands.",
   vmUrl:"https://aust.edu/about",
+  /* What each cognitive level means — quoted in the conversion prompt's knowledge base, so the AI
+     judges a CO's level from the whole statement against these, not from its first verb. A plain
+     starting point; the department replaces it with its own descriptors in Setup. */
+  bloomC:["Recall or recognize facts, terms, data and procedures as they were taught.",
+          "Explain, classify, summarize or compare ideas in one's own words, without solving a new problem.",
+          "Carry out a known procedure or method on a given problem or situation.",
+          "Break a problem, system or set of data into parts and work out how the parts relate or why it behaves as it does.",
+          "Judge or choose between options against stated criteria or standards, and justify the judgment.",
+          "Put elements together into a new design, plan, model or product that meets a stated need."],
+  bloomCSrc:"based on Anderson & Krathwohl (2001)",
   roles:{ hod:"Head of the Department", coord:"OBE Program Coordinator", vetter:"Vetter",
           moderator:"Moderator", committee:"Specialization Committee", convener:"Convener" },
   defaults:{ passMarks:40, kpiMarks:50, kpiTarget:50, wDirect:80, fw:"v2.2", piSet:"ME_Type1",
@@ -672,7 +682,9 @@ function inst(){
   if(i.addr===undefined) i.addr=INST_DEFAULT.addr;
   if(i.logo===undefined) i.logo="";
   if(i.sis===undefined) i.sis=INST_DEFAULT.sis;
-  ["vision","mission","aims","vmUrl"].forEach(k=>{ if(i[k]===undefined) i[k]=INST_DEFAULT[k]; });
+  ["vision","mission","aims","vmUrl","bloomCSrc"].forEach(k=>{ if(i[k]===undefined) i[k]=INST_DEFAULT[k]; });
+  if(!Array.isArray(i.bloomC)) i.bloomC = INST_DEFAULT.bloomC.slice();
+  for(let k=0;k<6;k++) if(i.bloomC[k]===undefined) i.bloomC[k] = INST_DEFAULT.bloomC[k];   /* an emptied box stays empty */
   if(i.grading===undefined) i.grading="";                 /* the older free-text scale, kept as a per-course override note */
   /* Only a MISSING table is refilled. An emptied one stays empty — otherwise deleting the last row
      would silently restore ten rows, and the delete button would appear not to work. */
@@ -6189,6 +6201,11 @@ function migKnowledgeBase(){
   for(let k=1;k<=7;k++) L.push(`WP${k} ${head(ATTR_V3.wp.tip[k])}`);
   L.push(""); L.push(`${++n}. Range of Complex Engineering Activities (EA1–EA5), Version 3 (source: ${BAETE_V3_URL})`);
   for(let k=1;k<=5;k++) L.push(`EA${k} ${head(ATTR_V3.ea.tip[k])}`);
+  const bc=(i.bloomC||[]).map(x=>String(x||"").trim()), bsrc=String(i.bloomCSrc||"").trim();
+  if(bc.some(Boolean)){
+    L.push(""); L.push(`${++n}. Cognitive levels (C1–C6)${bsrc? ` (source: ${bsrc})` : ""}`);
+    BLOOMS.forEach((b,k)=>{ if(bc[k]) L.push(`C${k+1} ${b}: ${bc[k]}`); });
+  }
   L.push("");
   L.push("######################################################");
   L.push("");
@@ -6260,7 +6277,8 @@ function migRuleLines(raise){
     r4g:[raise
       ? "4g. DEPARTMENTAL POLICY — RAISE THE LEVEL. This program has decided that an outcome mapped to PO1–PO6 sits at Apply (C3) or above. Where a CO mapped to one of those POs stands at C1 or C2 and its existing subject matter can honestly be taught and assessed at C3, raise it to C3, rewrite the statement with an observable C3 verb that keeps that subject matter, and begin the Reason with the words \"Level raised under departmental policy\", naming the old level. Raising the level does not by itself justify any WP: propose WP only as rules 4a, 4b and 4c allow. Do not invent new subject matter to justify the level: where the content cannot honestly be taught and assessed at C3, keep the level and propose no WP, and record a [PO-alignment] gap, naming the PO you would use, only if the CO serves none of its PO's indicators. An outcome raised on paper and examined at C2 is a Criterion 2 weakness, which is worse than an honest C2."
       : "4g. Where a CO stands at C1 or C2, DO NOT raise the level — that changes what will be taught and assessed. Keep the level and propose no WP. Such a CO builds knowledge for its indicator; that is its proper role, not a gap, so write Gap: — unless another gap applies."],
-    r5:[`5. Wording: keep the teacher's statement unless its opening is not an observable action verb. Rewrite an opening of know / understand / comprehend / learn / appreciate / be familiar with / be aware of / grasp / realize, or a noun opening (for example "Design and analysis of …"), into an observable verb at the SAME Bloom level, changing as little as possible. Never raise or lower the level${raise? " except as rule 4g directs" : ""}, and never swap a verb in a way that changes the intended learning. If the verb and the recorded level clearly disagree (for example "evaluate" at C3), preserve BOTH the statement and the level and flag a [Bloom] gap. EXCEPTION: where a noun-based or compound statement cannot be rewritten into an observable verb at the recorded Bloom level without changing its intended learning, preserve the original statement and recorded level and flag a [Bloom] or [Wording] gap.`],
+    r5:[`5. Wording: keep the teacher's statement unless its opening is not an observable action verb. Rewrite an opening of know / understand / comprehend / learn / appreciate / be familiar with / be aware of / grasp / realize, or a noun opening (for example "Design and analysis of …"), into an observable verb at the SAME Bloom level, changing as little as possible. Never raise or lower the level${raise? " except as rule 4g directs" : ""}, and never swap a verb in a way that changes the intended learning. Where a noun-based or compound statement cannot be rewritten into one observable verb at the recorded level without changing its intended learning, preserve the original statement and recorded level and treat it under rule 5a.`,
+        `5a. Level check — judge the whole CO, not its first verb. Before rewriting, read the full CO and identify the highest cognitive process a student must demonstrate to satisfy every required part, using the cognitive levels (C1–C6) in the knowledge base. Compare that demand with the recorded level. For a clear mismatch, report both levels and the student action that supports your judgment. If the wording allows materially different levels, flag [Bloom] as unclear and state what expected work would resolve it. Report either case in a [Bloom] gap and keep the recorded level${raise? " (except as rule 4g directs)" : ""}. A verb alone does not settle the level: "evaluate the bending stress in a beam" that asks only for a calculation is C3, and "describe" a pump selection that students must make and justify is C5.`],
     r6:["6. PO Indicators: EVERY proposed PO must carry at least one indicator — one, or at most two — chosen from that PO's own indicators above and given by label (e.g. 6a). Choose the indicator the CO contributes to MOST, even if the contribution is partial.",
         "6a. Do NOT require the indicator's verb level to match the CO's Bloom level. An indicator states what the PROGRAM expects of a graduate; one course contributes only a part of it. A comprehension-level CO contributes by building the knowledge the indicator's analysis rests on — propose the indicator and say that in the Reason, without claiming the CO teaches the analysis itself.",
         "6b. Write — for PI only if you conclude that NONE of that PO's indicators is served by this CO at all. That means the PO mapping itself is unsupported. Say so plainly in the Gap field (type PO-alignment) and name the PO you think the CO really serves, with the indicator it would carry there.",
@@ -6274,7 +6292,7 @@ function migGapLines(){
   return [
     "ALIGNMENT GAP: Write Gap: — when there is no gap. Otherwise begin the Gap field with one type label, then one sentence:",
     " [Wording] the CO is meant to solve the complex problem its indicator describes (rule 4a), but its wording is too thin to support the WP, though the course may well teach it.",
-    " [Bloom] the verb and the recorded level disagree, or the statement cannot be rewritten at the recorded level without changing its learning.",
+    " [Bloom] the demand of the CO as a whole clearly differs from the recorded level — state both levels and the student action — or the wording allows materially different levels — say it is unclear and what expected work would settle it (rule 5a).",
     " [PO-alignment] the CO serves none of its PO's indicators.",
     " [SDG] the CO is on PO2, PO3 or PO6 and its subject leads naturally to a Sustainable Development Goal, but its wording names none (rule 7a).",
     " [Record-conflict] an inherited v2.2 attribute conflicts with Version 3 rules or the recorded level (rule 4d).",
@@ -6305,7 +6323,7 @@ function migExampleLines(c){
     co13:`CO13 | select and apply a thermodynamic modeling tool to evaluate, from first principles, heat-recovery configurations for an existing plant under conflicting cost, emissions and space constraints | PO: 5 | Level: C5 | WK: 6 (R), 2 (I) | WP: 1 (D), 2 (D) | EA: — | PI: ${p5a} | SDG: — | Gap: — | Reason: PO5 and C5 are retained; WK6 carries over K6 from the Version 2.2 outline, and WK2 is inferred because the modeling tool rests on numerical methods; WP1 because the wording names a first-principles evaluation resting on in-depth engineering knowledge, and WP2 because cost, emissions and space pull against one another; ${p5a} matches the selection and use of a modeling tool and its WK2 and WK6 are both carried.`,
     co14:`CO14 | apply the beam bending equations to compute stresses in a stepped shaft | PO: 1 | Level: C3 | WK: 3 (D) | WP: — | EA: — | PI: ${p1b} | SDG: — | Gap: [Wording] ${p1b} is about solving complex problems with engineering fundamentals and this CO applies them, but the wording names no conflicting requirements, novelty or interacting sub-systems, so no second WP is justified; a possible enhancement is a shaft-design task with competing strength, weight and cost requirements, which would support WP1 and WP2 if adopted | Reason: PO1 and C3 are retained; WK3 because the outcome applies engineering fundamentals; ${p1b} matches the use of fundamentals and its WK3 is carried.`,
     co15:`CO15 | describe the stages of the composite curing cycle | PO: 1 | Level: C2 | WK: 4 (D) | WP: 1 (R), 7 (R) | EA: — | PI: ${p1c} | SDG: — | Gap: [Record-conflict] v2.2 claims P1 and P7 on a C2 outcome that describes a single process, where no complex-problem claim is supported; the claims are carried unchanged so the teacher can confirm or drop them | Reason: "describe" is kept at C2; P1 and P7 are carried over from the Version 2.2 outline as WP1 and WP7; WK4 is named by the curing content; ${p1c} is proposed because this CO builds the specialist knowledge later solution development rests on.`,
-    co16:`CO16 | Design and analysis of a helical compression spring | PO: 3 | Level: C5 | WK: 4 (D) | WP: — | EA: — | PI: ${p3d} | SDG: — | Gap: [Bloom] the noun-based statement cannot be turned into "design" or "evaluate" at C5 without deciding whether the intended learning is creation or judgment; the teacher could state which is meant | Reason: the original statement and C5 are kept because the noun phrase cannot become one verb without changing what is learned; WK4 is named by the machine-element design content; ${p3d} matches designing a component to stated requirements, and since ${p3d} does not ask for a complex problem and a single spring sized by the textbook procedure is not one, no WP is expected; no [SDG] gap is recorded because sizing a single spring leads naturally to no particular goal${p3w? `; WK5 cited by ${p3w} is not an issue because ${p3w} is not proposed` : ""}.`
+    co16:`CO16 | Design and analysis of a helical compression spring | PO: 3 | Level: C5 | WK: 4 (D) | WP: — | EA: — | PI: ${p3d} | SDG: — | Gap: [Bloom] unclear — "design and analysis" could mean producing a spring design (C6) or judging a given one (C5); a task that states whether students produce or appraise the design would settle it | Reason: the original statement and C5 are kept because the noun phrase cannot become one verb without choosing between producing and judging a design; WK4 is named by the machine-element design content; ${p3d} matches designing a component to stated requirements, and since ${p3d} does not ask for a complex problem and a single spring sized by the textbook procedure is not one, no WP is expected; no [SDG] gap is recorded because sizing a single spring leads naturally to no particular goal${p3w? `; WK5 cited by ${p3w} is not an issue because ${p3w} is not proposed` : ""}.`
   };
 }
 function migPromptText(c){
@@ -6344,6 +6362,7 @@ function migPromptText(c){
   L.push("- Every CO on PO2, PO3 or PO6 with SDG: — has an [SDG] gap where its subject leads naturally to a goal, and none where it does not; a goal suggested in a Gap never appears in the SDG field.");
   L.push("- No WP7 on a single-element outcome unless inherited and flagged.");
   L.push("- No WP is justified by the action verb or the Bloom level alone.");
+  L.push("- Every [Bloom] gap either states both levels and the student action, or says the level is unclear and what expected work would settle it; no level is judged by the first verb alone.");
   L.push("- No WK5 is justified by the presence of design alone.");
   L.push("- Every proposed PO has a PI, or a Gap entry under rule 6b.");
   L.push("- Rule 6c comparison done for each PI.");
@@ -9458,6 +9477,16 @@ function renderSetup(){
     <div style="max-width:900px;margin-top:6px">${ta("Aims","aims",i.aims,6)}</div>
     <div class="grid c2" style="max-width:900px;margin-top:6px">
       ${fld("Source (URL)","vmUrl",i.vmUrl,"e.g., https://aust.edu/about","Cited under the statements in the prompt")}
+    </div>
+  </div>
+  <div class="card">
+    <h2>Cognitive Levels (C1–C6)</h2>
+    <p class="hint">What each cognitive level means, quoted in the knowledge base of the <b>Version 3 conversion prompt</b>. The AI judges a CO's level from the whole statement against these descriptors, not from its first verb. The wording below is a plain starting point based on Anderson &amp; Krathwohl (2001); replace it with your department's own descriptors. Not printed on any document. Leave a box empty to leave that level out.</p>
+    <div style="max-width:900px">
+      ${BLOOMS.map((b,k)=>fld(`C${k+1} ${b}`, `bloomC.${k}`, i.bloomC[k], "")).join("")}
+    </div>
+    <div class="grid c2" style="max-width:900px;margin-top:6px">
+      ${fld("Source","bloomCSrc",i.bloomCSrc,"e.g., Department of MPE, OBE guidelines 2026","Cited beside the descriptors in the prompt")}
     </div>
   </div>
   <div class="card">
