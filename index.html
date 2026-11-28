@@ -6329,13 +6329,47 @@ function migExampleLines(c){
     co16:`CO16 | Design and analysis of a helical compression spring | PO: 3 | Level: C5 | WK: 4 (D) | WP: — | EA: — | PI: ${p3d} | SDG: — | Gap: [Bloom] unclear — "design and analysis" could mean producing a spring design (C6) or judging a given one (C5); a task that states whether students produce or appraise the design would settle it | Reason: the original statement and C5 are kept because the noun phrase cannot become one verb without choosing between producing and judging a design; WK4 is named by the machine-element design content; ${p3d} matches designing a component to stated requirements, and since ${p3d} does not ask for a complex problem and a single spring sized by the textbook procedure is not one, no WP is expected; no [SDG] gap is recorded because sizing a single spring leads naturally to no particular goal${p3w? `; WK5 cited by ${p3w} is not an issue because ${p3w} is not proposed` : ""}.`
   };
 }
+/* The Course Outline's week-wise plan (§16) and assessment methods (§15), for both prompts. Only
+   filled weeks and methods are listed, and an empty outline adds nothing. The weeks are not linked
+   to COs, so the AI matches them by subject. A course built from an offering on the OBE Drive brings
+   them with it; otherwise the teacher fills them in Documents → Course Outline. The conversion uses
+   them only to keep its suggested enhancements realistic; the rewrite step treats them as evidence
+   of what the course does, as it does the teacher's note. */
+function migOutlineFacts(c){
+  const o=((c&&c.aust)||{}).outline||{}, one=v=>String(v||"").replace(/\s+/g," ").trim();
+  const weeks=(o.weeks||[]).map((w,i)=>({ n:i+1, t:one(w&&w.t), m:one(w&&w.m) })).filter(w=>w.t||w.m);
+  const methods=(o.methods||[]).map(x=>({ name:one(x&&x.name), pct:one(x&&x.pct).replace(/\s*%$/,"") })).filter(x=>x.name);
+  return { weeks, methods };
+}
+function migOutlineLines(c, use){
+  const { weeks, methods }=migOutlineFacts(c);
+  if(!weeks.length && !methods.length) return [];
+  const L=["WHAT THE COURSE TEACHES AND HOW IT ASSESSES — from the course outline. The weeks are not linked to COs; match them by subject. "+use];
+  if(weeks.length){ L.push("Week-wise distribution of contents and assessment methods:");
+    weeks.forEach(w=>L.push(`Week ${w.n}: ${w.t||"—"}${w.m? " — assessed by: "+w.m : ""}`)); }
+  if(methods.length) L.push("Assessment methods and their weights: "+methods.map(x=>x.name+(x.pct? " "+x.pct+"%" : "")).join("; ")+".");
+  return L;
+}
+const MIG_OUTLINE_USE_CONVERT = "Use it only to keep each Gap's possible enhancement realistic: build the enhancement on a topic or assessment the outline already has where one fits, and where none fits, say that the course would need to add it. The outline is not part of any CO's wording: never claim a WP, EA, SDG or indicator because of it, and never change a statement or a level because of it.";
+const MIG_OUTLINE_USE_REWRITE = "Like the teacher's note, it shows what the course actually covers. A rewrite may draw on the topics and assessments of the weeks that belong to a CO's subject, also where the teacher gave no note; where the note and the outline differ, follow the note. In the Assessment field, name an assessment the outline already lists, where one fits.";
+/* Under step 1 of the conversion and in the rewrite panel: what the prompt takes from the outline. */
+function migOutlineStatusHtml(c){
+  const { weeks, methods }=migOutlineFacts(c);
+  const link=`<a href="#" onclick="showDoc('outline');showTab('docs');return false">Documents → Course Outline</a>`;
+  const body = weeks.length||methods.length
+    ? `The prompt includes the Course Outline's week-wise plan (§16, ${weeks.length} of 14 weeks filled)${methods.length? " and its assessment methods (§15)" : ""}, so that the AI's suggestions stay with what the course teaches. Edit them in ${link}.`
+    : `The Course Outline's week-wise plan (§16) is empty. Fill it in ${link} and the prompt will include it, so that the AI's suggestions stay with what the course teaches.`;
+  return `<p style="font-size:11.5px;margin:0 0 6px;color:var(--muted);line-height:1.45">${body}</p>`;
+}
 function migPromptText(c){
   const raise = cepLevelPolicy()==="c3", R=migRuleLines(raise), X=migExampleLines(c);
+  const OL=migOutlineLines(c, MIG_OUTLINE_USE_CONVERT);
   const L=migKnowledgeBase();
   L.push("");
   L.push("You are helping a university teacher convert the Course Outcomes (COs) of one course from the BAETE Accreditation Manual Version 2.2 to Version 3.0. Propose; do not decide. The teacher reviews every line and may amend it.");
   L.push("");
-  L.push("WHAT YOU ARE PRODUCING — read this before the rules. You are proposing the CLAIM each outcome will make under Version 3: its PO, its Knowledge Profile attributes, its complex-problem and complex-activity attributes, its indicators and its SDGs. The teacher then designs the semester's assessment to match that claim, and the software audits the evidence afterwards, question by question. You are NOT auditing evidence and you have none — no assessment items, no rubrics, no marks are given to you, and none are needed. So never withhold an attribute on the ground that you cannot see the evidence for it. Propose from the INTENDED LEARNING expressed in the CO's own wording.");
+  L.push("WHAT YOU ARE PRODUCING — read this before the rules. You are proposing the CLAIM each outcome will make under Version 3: its PO, its Knowledge Profile attributes, its complex-problem and complex-activity attributes, its indicators and its SDGs. The teacher then designs the semester's assessment to match that claim, and the software audits the evidence afterwards, question by question. You are NOT auditing evidence and you have none — no assessment items, no rubrics, no marks are given to you, and none are needed. So never withhold an attribute on the ground that you cannot see the evidence for it. Propose from the INTENDED LEARNING expressed in the CO's own wording."
+    + (OL.length? " The course outline given below is not such evidence either: it shows what the course covers, so that suggested enhancements stay realistic." : ""));
   L.push("");
   L.push("Equally, never invent. Do not add complexity, sustainability considerations, stakeholder involvement, innovation, or any other requirement to the CO merely to satisfy what its mapped PO or indicator expects. Where the CO falls short of what its indicator calls for, say so in the Gap field; do not close the gap yourself. Do not silently expand the CO's intended learning scope. Migrate what is established, propose what is defensible, flag what is uncertain, suggest what could be improved, and never present any of these as an approved claim.");
   L.push("");
@@ -6346,6 +6380,7 @@ function migPromptText(c){
   L.push("CURRENT COs (Version 2.2). Format: CO | statement | PO | BT domain+level | K | P | A");
   c.cos.forEach((co,i)=>L.push(migV22Line(co,i)));
   L.push("");
+  if(OL.length){ L.push(...OL); L.push(""); }
   L.push(...migRefLines(c));
   L.push("");
   L.push(...migClaimBasisLines());
@@ -6368,6 +6403,7 @@ function migPromptText(c){
   L.push("- No WP is justified by the action verb or the Bloom level alone.");
   L.push("- Every [Bloom] gap either states both levels and the student action, or says the level is unclear and what expected work would settle it; no level is judged by the first verb alone.");
   L.push("- No WK5 is justified by the presence of design alone.");
+  if(OL.length) L.push("- Every possible enhancement builds on a topic or assessment in the course outline, or says that the course would need to add it; no claim, statement or level rests on the outline.");
   L.push("- Every proposed PO has a PI, or a Gap entry under rule 6b.");
   L.push("- Rule 6c comparison done for each PI.");
   L.push("- No Reason contains the words \"only if\" about an attribute you have proposed.");
@@ -6387,7 +6423,7 @@ function migPromptText(c){
     + (raise? " This program raises a C1 or C2 outcome on PO1–PO6 where its content allows (rule 4g); read CO11, CO12 and CO15 as outcomes whose content does not." : ""));
   ["co9","co10","co11","co12","co13","co14","co15","co16"].forEach(k=>{ L.push(""); L.push(X[k]); });
   L.push("");
-  L.push(`NOW WRITE THE OUTPUT for ${c.cos.length===1? "CO1" : "CO1 to CO"+c.cos.length}: one line each${c.cos.length===1? "" : " with an empty line between them"}, in the OUTPUT format above, and nothing else.`);
+  L.push(`NOW WRITE THE OUTPUT for ${c.cos.length===1? "CO1" : "CO1 to CO"+c.cos.length}: ${c.cos.length===1? "one line" : "one line each, with an empty line between them"}, in the OUTPUT format above, and nothing else.`);
   return L.join("\n");
 }
 /* ===== The opt-in rewrite: close a CO's alignment gap through its wording =====
@@ -6408,11 +6444,12 @@ function migProposalLine(n, r, co){
 function migRewritePromptText(c){
   const raise = cepLevelPolicy()==="c3", R=migRuleLines(raise), X=migExampleLines(c), { p1b } = migExPIs(c);
   const T=migRewriteTargets(c);
+  const OL=migOutlineLines(c, MIG_OUTLINE_USE_REWRITE);
   const L=migKnowledgeBase();
   L.push("");
   L.push("You are helping a university teacher with an OPTIONAL step that follows the conversion of one course's Course Outcomes (COs) from the BAETE Accreditation Manual Version 2.2 to Version 3.0. The conversion proposed each CO's Version 3 claim from its existing wording only, and recorded an ALIGNMENT GAP wherever that wording falls short of what its indicator calls for. The teacher has now chosen, CO by CO, to have the wording of the COs below rewritten to close their gaps. Propose; do not decide. The teacher reviews every line and may amend it.");
   L.push("");
-  L.push("WHAT YOU ARE PRODUCING — read this before the rules. For each CO listed, a rewritten statement and the Version 3 claim its NEW wording supports, or the CO unchanged where no honest rewrite exists. A rewrite is a commitment, not a relabelling: whatever the new wording claims, the teacher must teach and assess this semester, and the software audits that evidence afterwards, question by question. So every rewrite states, in its Assessment field, the assessment task the teacher must set to show that students achieve the new claim. Write only what the teacher's note, the CO's own subject matter and the gap's suggested enhancement support; never invent a topic, task or requirement the course does not have. A CO returned unchanged, with its gap, is a legitimate answer.");
+  L.push("WHAT YOU ARE PRODUCING — read this before the rules. For each CO listed, a rewritten statement and the Version 3 claim its NEW wording supports, or the CO unchanged where no honest rewrite exists. A rewrite is a commitment, not a relabelling: whatever the new wording claims, the teacher must teach and assess this semester, and the software audits that evidence afterwards, question by question. So every rewrite states, in its Assessment field, the assessment task the teacher must set to show that students achieve the new claim. Write only what the teacher's note, "+(OL.length? "the course outline, " : "")+"the CO's own subject matter and the gap's suggested enhancement support; never invent a topic, task or requirement the course does not have. A CO returned unchanged, with its gap, is a legitimate answer.");
   L.push("");
   L.push(MIG_FRAMEWORKS_NOTE);
   L.push("");
@@ -6427,6 +6464,7 @@ function migRewritePromptText(c){
     L.push(" Teacher's note: "+(String((r.rw&&r.rw.note)||"").trim()||"—"));
   });
   L.push("");
+  if(OL.length){ L.push(...OL); L.push(""); }
   L.push(...migRefLines(c));
   L.push("");
   L.push(...migClaimBasisLines());
@@ -6435,11 +6473,12 @@ function migRewritePromptText(c){
   [R.r3, R.r4, R.r4d, R.r4e, R.r4f, R.r6, R.r7, R.r8].forEach(a=>L.push(...a));
   L.push("");
   L.push("REWRITE RULES — follow every one:");
-  L.push("R1. Keep the subject matter. Close the gap by rewording what the CO already covers — its topic, its object and its kind of performance — adding only the context, constraints or task that the teacher's note describes or, where there is no note, the enhancement the gap itself suggests. Never add a topic. Keep the teacher's phrasing wherever it does not cause the gap, and keep the statement to one sentence with one observable verb.");
+  L.push("R1. Keep the subject matter. Close the gap by rewording what the CO already covers — its topic, its object and its kind of performance — adding only what the teacher's note"+(OL.length? " or the course outline" : "")+" supports or, where "+(OL.length? "neither covers it" : "there is no note")+", the enhancement the gap itself suggests. Never add a topic. Keep the teacher's phrasing wherever it does not cause the gap, and keep the statement to one sentence with one observable verb.");
+  L.push("R1a. KEEP THE STATEMENT GENERAL. The teacher's note usually describes one task as it is set. Read it as evidence of the kind of problem students solve, not as wording for the statement. The statement names the capability that task shows — what students do, to what kind of object, and the feature that closes the gap (for example competing requirements, or analysis from first principles) — in words that would still hold for a different task of the same kind. Leave the task's particulars out of the statement: given values, angles, dimensions, a named part, a load case or a data set belong in the Assessment field. Test: more than one examination question or assignment could assess the statement. A CO is usually 25 words or fewer.");
   L.push("R2. Every attribute on a rewritten line must be justified by the NEW wording under rules 3, 4, 4c, 4f and 6; tag it (D) where the new wording names or plainly entails it. Inherited (R) records keep their tag. Nothing is tagged (E): an enhancement is either written into the statement, and then tagged (D), or left in the Gap.");
   L.push("R3. Level. Keep the recorded level. Change it only where the CO's gap is [Bloom] AND the teacher's note shows that the course teaches and assesses the outcome at the new level; then choose a verb that belongs to the new level and begin the Reason with \"Level changed from <old> to <new>\". Without such a note, you may instead keep the level and replace the verb with one that belongs to it, where that keeps the intended learning. Otherwise keep the level and leave the gap. Never change the domain (C, A or P).");
   L.push("R4. PO. Keep the proposed PO unless the gap is [PO-alignment]; then you may move the CO to the PO it really serves, with that PO's indicator, and say so in the Reason.");
-  L.push("R5. ASSESSMENT. Every rewritten line names, in the Assessment field, the assessment task the teacher must set to show that students achieve the new claim — concrete enough to write an examination question or assignment brief from: what students are given and what they must produce. Where the teacher's note contradicts a rewrite, or a rewrite would need a topic the course does not cover, do not rewrite: return the current proposal unchanged, with Closes: — and Assessment: —, and give the reason in the Reason field.");
+  L.push("R5. ASSESSMENT. Every rewritten line names, in the Assessment field, the assessment task the teacher must set to show that students achieve the new claim — concrete enough to write an examination question or assignment brief from: what students are given and what they must produce. This is where the particulars of the teacher's note go."+(OL.length? " Use an assessment the course outline already lists, where one fits." : "")+" Where the teacher's note contradicts a rewrite, or a rewrite would need a topic the course does not cover, do not rewrite: return the current proposal unchanged, with Closes: — and Assessment: —, and give the reason in the Reason field.");
   L.push("R6. A [Record-conflict] gap: either rewrite so that the inherited record becomes a valid Version 3 claim (for example a level and wording that genuinely support WP1 and WP7 on a system of interacting parts), or return the CO unchanged so that the teacher can confirm or drop the record. Never remove an inherited attribute yourself.");
   L.push("R7. A partial fix is allowed. Closes lists the gap types the rewrite closes; the Gap field states what is left, with its type label, or —.");
   L.push("R8. An [SDG] gap is closed only by wording that makes the goal part of what students do and are assessed on — for example comparing energy use, emissions or recyclability — never by naming the goal alone. Use the goal the gap or the teacher's note names; it is then claimed (D) under rule 7.");
@@ -6449,7 +6488,8 @@ function migRewritePromptText(c){
   L.push("");
   L.push("SELF-CHECK before you write the output:");
   L.push("- One line for each CO listed above, no line for any other CO, and nothing carried over from one CO to another.");
-  L.push("- Every rewritten statement keeps the CO's subject matter and adds nothing that the teacher's note or the gap's enhancement does not support.");
+  L.push("- Every rewritten statement keeps the CO's subject matter and adds nothing that the teacher's note"+(OL.length? ", the course outline" : "")+" or the gap's enhancement does not support.");
+  L.push("- No rewritten statement carries the particulars of one task (given values, angles, dimensions, a named part or load case); they are in the Assessment field, and more than one question could assess the statement.");
   L.push("- Every attribute on a rewritten line is justified by the new wording (D) or inherited (R); no (I) on WP, EA or SDG; no (E) anywhere.");
   L.push("- Apart from inherited records left for the teacher to confirm, every WP set has WP1 and at least one more, or is —, and no line at C1 or C2 carries any WP.");
   L.push("- No WP is justified by the action verb or the Bloom level alone.");
@@ -6473,9 +6513,9 @@ function migRewritePromptText(c){
   L.push("CO14");
   L.push(" Version 2.2 record: CO14 | apply the beam bending equations to compute stresses in a stepped shaft | PO1 | C3 | — | — | —");
   L.push(" Current proposal: "+X.co14);
-  L.push(" Teacher's note: students size a stepped shaft for given bending loads so that it meets stress, deflection and mass limits");
+  L.push(" Teacher's note: students are given a stepped shaft carrying two pulleys, its belt loads, an allowable stress of 80 MPa and a deflection limit of 0.5 mm, and choose the diameters that keep its mass lowest");
   L.push("Example A — output (rewritten at the same level):");
-  L.push(`CO14 | apply the beam bending equations from first principles to size a stepped shaft whose diameters must satisfy competing stress, deflection and mass limits | PO: 1 | Level: C3 | WK: 3 (D) | WP: 1 (D), 2 (D) | EA: — | PI: ${p1b} | SDG: — | Closes: [Wording] | Assessment: an examination or assignment task that gives the shaft's bending loads, material and limits on stress, deflection and mass, in which students size the diameters from the beam bending equations and justify how they traded the limits against one another | Gap: — | Reason: "apply" and C3 are kept and the teacher's note supplies the competing limits; WP1 because the new wording names first-principles sizing on engineering fundamentals, and WP2 because the stress, deflection and mass limits pull against one another; ${p1b} matches the use of fundamentals and its WK3 is carried.`);
+  L.push(`CO14 | apply the beam bending equations from first principles to size stepped shafts against competing strength, stiffness and mass requirements | PO: 1 | Level: C3 | WK: 3 (D) | WP: 1 (D), 2 (D) | EA: — | PI: ${p1b} | SDG: — | Closes: [Wording] | Assessment: an examination or assignment task like the one in the note: given a stepped shaft carrying two pulleys, its belt loads, an allowable stress and a deflection limit, students size the diameters from the beam bending equations for the lowest mass and justify how they traded the limits against one another | Gap: — | Reason: "apply" and C3 are kept; the note supplies the competing requirements, and its particular loads and limits go into the assessment task so that the CO still covers other shafts; WP1 because the new wording names first-principles sizing on engineering fundamentals, and WP2 because the strength, stiffness and mass requirements pull against one another; ${p1b} matches the use of fundamentals and its WK3 is carried.`);
   L.push("");
   L.push("Example B — input:");
   L.push("CO15");
@@ -6485,7 +6525,7 @@ function migRewritePromptText(c){
   L.push("Example B — output (not rewritten):");
   L.push(X.co15.replace(/ \| Gap: /, " | Closes: — | Assessment: — | Gap: ").replace(/ \| Reason: .*$/, " | Reason: not rewritten, because the teacher's note says students only describe the stages, so no honest wording at this level would make the inherited WP1 and WP7 a valid claim; the claims stay as they are for the teacher to confirm or drop."));
   L.push("");
-  L.push(`NOW WRITE THE OUTPUT for ${T.map(x=>"CO"+(x.i+1)).join(", ")}: one line each${T.length===1? "" : " with an empty line between them"}, in the OUTPUT format above, and nothing else.`);
+  L.push(`NOW WRITE THE OUTPUT for ${T.map(x=>"CO"+(x.i+1)).join(", ")}: ${T.length===1? "one line" : "one line each, with an empty line between them"}, in the OUTPUT format above, and nothing else.`);
   return L.join("\n");
 }
 function copyMigRewritePrompt(){
@@ -6914,7 +6954,8 @@ function migRewritePanel(c){
       <td style="vertical-align:top;min-width:240px">${r.gap? `<textarea class="di" rows="2" style="width:100%;font-size:12px" placeholder="${esc(migRwNoteExample(r.gap))}" onchange="migRwSet('${co.id}','note',this.value)">${esc(rw.note||"")}</textarea>` : ""}</td>
       <td style="font-size:11.5px;vertical-align:top;min-width:200px">${status}</td></tr>`; }).join("");
   return `<div class="no-print" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">${head}
-    <p class="hint" style="margin:6px 0">The conversion proposed only what each CO's present wording supports. Here you can choose to have a CO <b>reworded so that it closes its gap</b> — which commits you to teach and assess the new claim this semester, so every rewrite says how it will be assessed. Nothing is rewritten unless you tick it. A note on <b>what the course actually does</b> for the CO keeps the AI from inventing; without one it may use only the enhancement the gap already suggests. A useful note says what students are given and what they have to produce — for example, <i>“students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters”</i>. A note such as <i>“covered in detail in class”</i> gives the AI nothing to work with. Each box shows an example suited to that CO's gap. A level changes only for a [Bloom] gap that your note supports.</p>
+    <p class="hint" style="margin:6px 0">The conversion proposed only what each CO's present wording supports. Here you can choose to have a CO <b>reworded so that it closes its gap</b> — which commits you to teach and assess the new claim this semester, so every rewrite says how it will be assessed. Nothing is rewritten unless you tick it. A note on <b>what the course actually does</b> for the CO keeps the AI from inventing; without one it may use only the enhancement the gap already suggests. A useful note says what students are given and what they have to produce — for example, <i>“students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters”</i>. Describe the task as you set it, details and all: the rewrite keeps the CO general and puts those details into how it will be assessed. A note such as <i>“covered in detail in class”</i> gives the AI nothing to work with. Each box shows an example suited to that CO's gap. A level changes only for a [Bloom] gap that your note supports.</p>
+    ${migOutlineStatusHtml(c)}
     <div class="tbl-wrap"><table class="tbl" style="font-size:12.5px">
       <thead><tr><th>CO</th><th>Gap</th><th>Rewrite</th><th>What the course actually does for this CO <span style="font-weight:400;color:var(--muted)">(optional)</span></th><th>Result</th></tr></thead>
       <tbody>${rowsHtml}</tbody></table></div>
@@ -6973,6 +7014,7 @@ function v22ConvertCard(c){
       <div style="flex:1;min-width:260px;background:#f4faf8;border:1px solid var(--border);border-radius:10px;padding:10px 12px">
         <div style="font-weight:700;color:var(--primary-dark)">1 · Copy the conversion prompt</div>
         <p style="font-size:12px;margin:4px 0 6px;line-height:1.45">One self-contained prompt: a knowledge base (your institution's vision, mission and aims from Setup, and the BAETE Version 3 POs, WK, WP and EA), then your COs, the indicator set, the SDG list, the claim-basis tags, the rules and the departmental instructions. Paste it into a fresh chat in ChatGPT, Claude, Gemini or any AI tool — no separate training prompt is needed.</p>
+        ${migOutlineStatusHtml(c)}
         <label class="fld" style="margin:0 0 6px" title="The indicators offered in the prompt come from this set — check it before copying">Indicator set
           <select class="di" onchange="setCoursePISet(this.value)">${Object.values(piSetsAll()).map(x=>`<option value="${esc(x.id)}" ${x.id===courseSetId(c)?"selected":""}>${esc(x.name)} — ${piCount(x)}</option>`).join("")}</select></label>
         <button class="btn small" onclick="copyMigPrompt()">📋 Copy the conversion prompt</button>
