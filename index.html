@@ -6379,12 +6379,14 @@ function migPromptText(c){
   L.push(MIG_PLAIN_NOTE);
   L.push(MIG_ONE_CO_NOTE);
   L.push("");
-  L.push("OUTPUT — exactly one line per CO, in this order, no other text before or after the block, no markdown table:");
+  L.push("OUTPUT — exactly one line per CO, in this order, and nothing else: no introduction, no headings, no bullet points, no bold, no code block and no markdown table. OCM reads these lines automatically, so each CO must be ONE line that begins with CO<n> | and separates its fields with |, exactly as in the examples below; any other layout cannot be read:");
   L.push("CO<n> | <proposed statement> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Gap: <[type] one sentence with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
   L.push("");
   L.push("Illustrative examples only — do not copy their values. Each obeys every rule above."
     + (raise? " This program raises a C1 or C2 outcome on PO1–PO6 where its content allows (rule 4g); read CO11, CO12 and CO15 as outcomes whose content does not." : ""));
   ["co9","co10","co11","co12","co13","co14","co15","co16"].forEach(k=>{ L.push(""); L.push(X[k]); });
+  L.push("");
+  L.push(`NOW WRITE THE OUTPUT for ${c.cos.length===1? "CO1" : "CO1 to CO"+c.cos.length}: one line each, in the OUTPUT format above, and nothing else.`);
   return L.join("\n");
 }
 /* ===== The opt-in rewrite: close a CO's alignment gap through its wording =====
@@ -6460,7 +6462,7 @@ function migRewritePromptText(c){
   L.push(MIG_PLAIN_NOTE);
   L.push(MIG_ONE_CO_NOTE);
   L.push("");
-  L.push("OUTPUT — exactly one line per CO listed, in this order, no other text before or after the block, no markdown table, and no | character inside any field:");
+  L.push("OUTPUT — exactly one line per CO listed, in this order, and nothing else: no introduction, no headings, no bullet points, no bold, no code block and no markdown table. OCM reads these lines automatically, so each CO must be ONE line that begins with CO<n> | and separates its fields with |, with no | inside any field; any other layout cannot be read:");
   L.push("CO<n> | <rewritten statement, or the current one if unchanged> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Closes: <[type] + [type], or —> | Assessment: <the assessment task, or —> | Gap: <[type] what is left, with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
   L.push("");
   L.push("Illustrative examples only — do not copy their values. Each input is a conversion example; each output obeys every rule above.");
@@ -6480,6 +6482,8 @@ function migRewritePromptText(c){
   L.push(" Teacher's note: students describe the stages one by one; there is no task on the cure of a whole part or on how the stages interact");
   L.push("Example B — output (not rewritten):");
   L.push(X.co15.replace(/ \| Gap: /, " | Closes: — | Assessment: — | Gap: ").replace(/ \| Reason: .*$/, " | Reason: not rewritten, because the teacher's note says students only describe the stages, so no honest wording at this level would make the inherited WP1 and WP7 a valid claim; the claims stay as they are for the teacher to confirm or drop."));
+  L.push("");
+  L.push(`NOW WRITE THE OUTPUT for ${T.map(x=>"CO"+(x.i+1)).join(", ")}: one line each, in the OUTPUT format above, and nothing else.`);
   return L.join("\n");
 }
 function copyMigRewritePrompt(){
@@ -6491,6 +6495,9 @@ function copyMigPrompt(){ const c=activeCourse(); if(!c) return; copyPromptText(
 /* The claim basis the prompt asks for on every WK/WP/EA/SDG number — "5 (D), 7 (R)" → {5:"D",7:"R"}:
    R inherited record, D direct textual support, I disciplinary inference (WK only), E proposed
    enhancement (never a valid claim — the referee says so rather than dropping it silently). */
+function migNoLinesMsg(which){
+  return `No CO lines were recognised.\n\nThe reply should give one line per CO, beginning CO1 |, CO2 | … with its fields separated by |, as the ${which} asks. Ask the AI to rewrite its answer in that format, then read it again.\n\nNothing has been changed.`;
+}
 function migDupMsg(dups){
   return `The reply has more than one line for ${dups.join(", ")}.\n\nThe AI may have repeated a line or mixed two COs together. Remove the extra line, or ask the AI again, then read the reply once more.\n\nNothing has been changed.`;
 }
@@ -6521,11 +6528,54 @@ function migPruneBasis(r){
   ["wk","wp","ea","sdg"].forEach(g=>{ const b=r.basis[g]; if(!b) return;
     Object.keys(b).forEach(k=>{ if((r[g]||[]).indexOf(+k)<0) delete b[k]; }); });
 }
+/* Some AI tools reformat the requested one-line answer into a heading per CO with labelled fields:
+       CO1
+       * Statement: Explain …
+       * Bloom: C2
+   Such a reply is turned into the one-line form so it can still be read. It is used only when the
+   reply has no "CO<n> |" lines at all, and the teacher is told the layout was different. */
+const MIG_FIELD_ALIASES = { "statement":"statement", "proposed statement":"statement", "co statement":"statement", "rewritten statement":"statement",
+  "po":"PO", "pos":"PO", "program outcome":"PO", "po mapping":"PO",
+  "level":"Level", "bloom":"Level", "bloom level":"Level", "bt level":"Level", "cognitive level":"Level",
+  "wk":"WK", "knowledge profile":"WK", "wp":"WP", "complex problem solving":"WP", "complex problems":"WP",
+  "ea":"EA", "complex engineering activities":"EA", "complex activities":"EA",
+  "pi":"PI", "indicator":"PI", "indicators":"PI", "po indicator":"PI", "po indicators":"PI",
+  "sdg":"SDG", "sdgs":"SDG", "gap":"Gap", "alignment gap":"Gap", "reason":"Reason", "rationale":"Reason",
+  "closes":"Closes", "assessment":"Assessment", "assessed by":"Assessment" };
+function migBlocksToLines(lines){
+  const out=[]; let cur=null, last=null;
+  const flush=()=>{ if(!cur) return;
+    const fl=cur.f, v=k=>String(fl[k]||"").replace(/\|/g,"/").trim();
+    const parts=["CO"+cur.n, v("statement")||cur.head||""];
+    ["PO","Level","WK","WP","EA","PI","SDG","Closes","Assessment","Gap","Reason"].forEach(k=>{ if(fl[k]!==undefined) parts.push(k+": "+v(k)); });
+    out.push(parts.join(" | ")); cur=null; last=null; };
+  lines.forEach(raw=>{
+    const l=String(raw).replace(/\*\*|__/g,"").replace(/^\s*#{1,6}\s*/,"").trim();
+    if(!l) return;
+    const h=/^CO\s*(\d+)\b\s*(?:[:.\-—–]\s*(.*))?$/i.exec(l);
+    if(h && l.indexOf("|")<0){ flush(); cur={ n:+h[1], head:(h[2]||"").trim(), f:{} }; return; }
+    if(!cur) return;                                         // an introduction before the first CO
+    const b=l.replace(/^(?:[-*•+]|\d+[.)])\s+/,"");
+    const fm=/^([A-Za-z][A-Za-z .\/()-]{0,40}?)\s*:\s*(.*)$/.exec(b);
+    const key=fm? MIG_FIELD_ALIASES[fm[1].toLowerCase().replace(/\s+/g," ").trim()] : null;
+    if(key){ cur.f[key]=fm[2]; last=key; }
+    else if(last){ cur.f[last]+=" "+b; }                    // a value that ran onto the next line
+  });
+  flush();
+  return out;
+}
+/* The AI sometimes notes its own edit inside the statement — "… (rewritten from \"Comprehend…\")",
+   "… (preserved original phrasing)". The note is not part of the CO. */
+function migCleanStatement(st){
+  return String(st||"").replace(/\s*\((?:rewritten|preserved|original|kept|unchanged|retained|revised|changed)\b[^()]*\)\s*$/i,"").trim();
+}
 /* dups: CO numbers with more than one line in the reply. The AI may have repeated a line or mixed two
    COs together, and silently keeping either line hides that, so the readers stop and say so. */
 function migParseProposal(text, c){
   const rows={}; const errs=[]; const dups=[];
-  String(text||"").split(/\r?\n/).forEach(line=>{
+  let lines=String(text||"").split(/\r?\n/), layout="lines";
+  if(!lines.some(l=>/^\s*\**\s*CO\s*\d+\s*\**\s*\|/i.test(l))){ const bl=migBlocksToLines(lines); if(bl.length){ lines=bl; layout="blocks"; } }
+  lines.forEach(line=>{
     const m=/^\s*\**\s*CO\s*(\d+)\s*\**\s*\|(.*)$/i.exec(line); if(!m) return;
     const idx=+m[1]-1; const co=c.cos[idx]; if(!co){ errs.push("CO"+(idx+1)+" is not in this course"); return; }
     const parts=m[2].split("|").map(x=>x.trim());
@@ -6535,7 +6585,7 @@ function migParseProposal(text, c){
       if(!lab){ if(k===0 && !r.statement) r.statement=pt; return; }
       const key=lab[1].toLowerCase(), val=lab[2].trim();
       if(key==="po") r.po=numsIn(val,N_PO);
-      else if(key==="level") r.lvl=val.replace(/\s+/g,"").toUpperCase();
+      else if(key==="level"){ const lm=/\b([CAP])\s*(\d)\b/i.exec(val); r.lvl = lm? (lm[1]+lm[2]).toUpperCase() : val.replace(/\s+/g,"").toUpperCase(); }   // "C2", "C2 (Understand)"
       else if(key==="wk"){ r.wk=numsIn(val,9); r.basis.wk=migTagsIn(val); }
       else if(key==="wp"){ r.wp=numsIn(val,7); r.basis.wp=migTagsIn(val); }
       else if(key==="ea"){ r.ea=numsIn(val,5); r.basis.ea=migTagsIn(val); }
@@ -6548,18 +6598,19 @@ function migParseProposal(text, c){
     });
     migPruneBasis(r);
     if(!r.statement) r.statement=co.statement||"";
+    r.statement=migCleanStatement(r.statement);
     if(rows[co.id] && dups.indexOf("CO"+(idx+1))<0) dups.push("CO"+(idx+1));
     rows[co.id]=r;
   });
-  return { rows, errs, dups };
+  return { rows, errs, dups, layout };
 }
 function migReadProposal(){
   const c=activeCourse(); if(!c) return;
   const ta=document.getElementById("migPaste"); const txt=ta? ta.value : "";
-  const { rows, errs, dups } = migParseProposal(txt, c);
+  const { rows, errs, dups, layout } = migParseProposal(txt, c);
   if(dups.length){ alert(migDupMsg(dups)); return; }
   const n=Object.keys(rows).length;
-  if(!n){ alert("No CO lines were recognised.\n\nEach line must begin with CO1, CO2 … and separate its fields with |, as the prompt's OUTPUT section shows."); return; }
+  if(!n){ alert(migNoLinesMsg("prompt")); return; }
   const m=migOf(c);
   c.cos.forEach(co=>{
     const r=rows[co.id]; if(!r) return;
@@ -6570,7 +6621,7 @@ function migReadProposal(){
   });
   m.proposalAt=new Date().toISOString().slice(0,10);
   save(); renderCOs();
-  toast(n+" proposal"+(n>1?"s":"")+" read — review the flags, then draft the modification rows"+(errs.length? " ("+errs.length+" line(s) skipped)":""));
+  toast(n+" proposal"+(n>1?"s":"")+" read — review the flags, then draft the modification rows"+(errs.length? " ("+errs.length+" line(s) skipped)":"")+(layout==="blocks"? ". The AI did not use the one-line format, so check each statement":""));
 }
 /* The referee: deterministic checks on whatever was proposed — by the AI or by hand. */
 /* Apply (C3) is the floor for a complex-problem claim: WP1 speaks of an analytical approach and
@@ -6650,6 +6701,15 @@ function migRefereeFlags(c, co){
     f.push(gt.length
       ? {sev:"info", text:`No WP claimed. ${piTxt} ${are} about solving complex problems; the Gap records ${gapLbl}.`}
       : {sev:"info", text:`No WP claimed, though ${piTxt} ${are} about solving complex problems. That is fine if this CO supplies knowledge or a method those problems use; if it is meant to solve one, its wording needs to show it.`});
+  }
+  /* The other side of the same rule: WP on a CO whose chosen indicators are not about complex
+     problems (in ME_Type1, 3a–3c). WP on PO7–PO12 is caught further down, and WP carried over from
+     the Version 2.2 outline is a matter for the record checks above. */
+  const chosenPIs=(r.pi||[]).filter(l=>/^\d+[a-z]$/.test(l));
+  if(wp.length && !inheritedWP && chosenPIs.length && !cepPIs.length && cepPOs(pos).length){
+    const are=chosenPIs.length>1? "are" : "is";
+    const alt=[...new Set(cepPOs(pos))].flatMap(p=>(setPI[p]||[]).map((t,k)=>piIsCEP(t)? piLabel(p,k) : null).filter(Boolean));
+    f.push({sev:"warn", text:`WP claimed, but ${chosenPIs.join(", ")} ${are} not about complex problems. WP belongs where the CO's indicator is about solving complex problems — check that the wording really describes one${alt.length? ` and choose such an indicator (${alt.join(", ")})` : ""}, or drop the WP.`});
   }
   if(wp.indexOf(3)>=0 && propDom==="C" && propLvl===CEP_MIN_LEVEL)
     f.push({sev:"info", text:"WP3 at C3. Bloom level neither establishes nor excludes it — the Reason should say why the problem has no obvious solution and demands creative modelling judgement."});
@@ -6768,9 +6828,9 @@ function migRwSet(coId, field, val){
 function migReadRewrites(){
   const c=activeCourse(); if(!c) return;
   const ta=document.getElementById("migRwPaste"); const txt=ta? ta.value : "";
-  const { rows, dups } = migParseProposal(txt, c);
+  const { rows, dups, layout } = migParseProposal(txt, c);
   if(dups.length){ alert(migDupMsg(dups)); return; }
-  if(!Object.keys(rows).length){ alert("No CO lines were recognised.\n\nEach line must begin with CO1, CO2 … and separate its fields with |, as the rewrite prompt's OUTPUT section shows."); return; }
+  if(!Object.keys(rows).length){ alert(migNoLinesMsg("rewrite prompt")); return; }
   const m=migOf(c), norm=s=>String(s||"").replace(/\s+/g," ").trim().toLowerCase();
   let done=0, kept=0, skipped=0;
   c.cos.forEach(co=>{
@@ -6786,7 +6846,7 @@ function migReadRewrites(){
     delete r.rwDeclined; done++;
   });
   save(); renderCOs();
-  toast(`${done} CO${done===1?"":"s"} rewritten`+(kept? `, ${kept} left unchanged`:"")+(skipped? ` (${skipped} line${skipped===1?"":"s"} for unticked COs ignored)`:"")+" — review the flags");
+  toast(`${done} CO${done===1?"":"s"} rewritten`+(kept? `, ${kept} left unchanged`:"")+(skipped? ` (${skipped} line${skipped===1?"":"s"} for unticked COs ignored)`:"")+" — review the flags"+(layout==="blocks"? ". The AI did not use the one-line format, so check each statement" : ""));
 }
 function migRwUndo(coId){
   const c=activeCourse(); if(!c) return; const r=migOf(c).rows[coId]; if(!r) return;
