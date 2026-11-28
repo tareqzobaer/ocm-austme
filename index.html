@@ -1450,7 +1450,7 @@ function esc(s){ return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;
 function toast(msg){
   const t = document.getElementById("toast");
   t.textContent = msg; t.classList.add("show");
-  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 2200);
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), Math.min(9000, Math.max(2200, String(msg).length*45)));   // long messages stay long enough to read
 }
 function activeCourse(){ return state.courses.find(c=>c.id===state.activeCourseId) || null; }
 function coLabel(course, coId){
@@ -6360,6 +6360,7 @@ function migPromptText(c){
   L.push("- Apart from inherited (R) records flagged Record-conflict, no CO has WP1 alone, and every WP set has two or more numbers or is —.");
   L.push("- No WP1 rests on specialist subject matter alone: the wording must indicate both in-depth knowledge and a first-principles approach.");
   L.push("- Apart from flagged (R) records, no CO at C1 or C2 carries any WP.");
+  L.push("- Apart from flagged (R) records, no CO carries WP unless the indicator chosen for it mentions complex engineering problems; a design or analysis CO is no exception.");
   L.push("- A — in WP has a [Wording] gap only where rule 4a calls for WP; a CO that builds knowledge or supplies a method has no gap.");
   L.push("- No EA unless the CO's own wording names a complex engineering activity.");
   L.push("- Every CO on PO2, PO3 or PO6 with SDG: — has an [SDG] gap where its subject leads naturally to a goal, and none where it does not; a goal suggested in a Gap never appears in the SDG field.");
@@ -6379,14 +6380,14 @@ function migPromptText(c){
   L.push(MIG_PLAIN_NOTE);
   L.push(MIG_ONE_CO_NOTE);
   L.push("");
-  L.push("OUTPUT — exactly one line per CO, in this order, and nothing else: no introduction, no headings, no bullet points, no bold, no code block and no markdown table. OCM reads these lines automatically, so each CO must be ONE line that begins with CO<n> | and separates its fields with |, exactly as in the examples below; any other layout cannot be read:");
+  L.push("OUTPUT — exactly one line per CO, in this order, with an empty line between COs, and nothing else: no introduction, no headings, no bullet points, no bold, no code block and no markdown table. OCM reads these lines automatically, so each CO must be ONE line that begins with CO<n> | and separates its fields with |, exactly as in the examples below; any other layout cannot be read. The empty line keeps the COs apart in chat windows that join lines without one:");
   L.push("CO<n> | <proposed statement> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Gap: <[type] one sentence with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
   L.push("");
   L.push("Illustrative examples only — do not copy their values. Each obeys every rule above."
     + (raise? " This program raises a C1 or C2 outcome on PO1–PO6 where its content allows (rule 4g); read CO11, CO12 and CO15 as outcomes whose content does not." : ""));
   ["co9","co10","co11","co12","co13","co14","co15","co16"].forEach(k=>{ L.push(""); L.push(X[k]); });
   L.push("");
-  L.push(`NOW WRITE THE OUTPUT for ${c.cos.length===1? "CO1" : "CO1 to CO"+c.cos.length}: one line each, in the OUTPUT format above, and nothing else.`);
+  L.push(`NOW WRITE THE OUTPUT for ${c.cos.length===1? "CO1" : "CO1 to CO"+c.cos.length}: one line each${c.cos.length===1? "" : " with an empty line between them"}, in the OUTPUT format above, and nothing else.`);
   return L.join("\n");
 }
 /* ===== The opt-in rewrite: close a CO's alignment gap through its wording =====
@@ -6452,6 +6453,7 @@ function migRewritePromptText(c){
   L.push("- Every attribute on a rewritten line is justified by the new wording (D) or inherited (R); no (I) on WP, EA or SDG; no (E) anywhere.");
   L.push("- Apart from inherited records left for the teacher to confirm, every WP set has WP1 and at least one more, or is —, and no line at C1 or C2 carries any WP.");
   L.push("- No WP is justified by the action verb or the Bloom level alone.");
+  L.push("- Apart from inherited records left for the teacher to confirm, no line carries WP unless the indicator chosen for it mentions complex engineering problems.");
   L.push("- No level change without a [Bloom] gap and a teacher's note that supports it; no change of domain.");
   L.push("- No PO change without a [PO-alignment] gap.");
   L.push("- Every rewritten line has an Assessment task; every unchanged line has Closes: — and Assessment: —.");
@@ -6462,7 +6464,7 @@ function migRewritePromptText(c){
   L.push(MIG_PLAIN_NOTE);
   L.push(MIG_ONE_CO_NOTE);
   L.push("");
-  L.push("OUTPUT — exactly one line per CO listed, in this order, and nothing else: no introduction, no headings, no bullet points, no bold, no code block and no markdown table. OCM reads these lines automatically, so each CO must be ONE line that begins with CO<n> | and separates its fields with |, with no | inside any field; any other layout cannot be read:");
+  L.push("OUTPUT — exactly one line per CO listed, in this order, with an empty line between COs, and nothing else: no introduction, no headings, no bullet points, no bold, no code block and no markdown table. OCM reads these lines automatically, so each CO must be ONE line that begins with CO<n> | and separates its fields with |, with no | inside any field; any other layout cannot be read. The empty line keeps the COs apart in chat windows that join lines without one:");
   L.push("CO<n> | <rewritten statement, or the current one if unchanged> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Closes: <[type] + [type], or —> | Assessment: <the assessment task, or —> | Gap: <[type] what is left, with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
   L.push("");
   L.push("Illustrative examples only — do not copy their values. Each input is a conversion example; each output obeys every rule above.");
@@ -6483,7 +6485,7 @@ function migRewritePromptText(c){
   L.push("Example B — output (not rewritten):");
   L.push(X.co15.replace(/ \| Gap: /, " | Closes: — | Assessment: — | Gap: ").replace(/ \| Reason: .*$/, " | Reason: not rewritten, because the teacher's note says students only describe the stages, so no honest wording at this level would make the inherited WP1 and WP7 a valid claim; the claims stay as they are for the teacher to confirm or drop."));
   L.push("");
-  L.push(`NOW WRITE THE OUTPUT for ${T.map(x=>"CO"+(x.i+1)).join(", ")}: one line each, in the OUTPUT format above, and nothing else.`);
+  L.push(`NOW WRITE THE OUTPUT for ${T.map(x=>"CO"+(x.i+1)).join(", ")}: one line each${T.length===1? "" : " with an empty line between them"}, in the OUTPUT format above, and nothing else.`);
   return L.join("\n");
 }
 function copyMigRewritePrompt(){
@@ -6569,11 +6571,32 @@ function migBlocksToLines(lines){
 function migCleanStatement(st){
   return String(st||"").replace(/\s*\((?:rewritten|preserved|original|kept|unchanged|retained|revised|changed)\b[^()]*\)\s*$/i,"").trim();
 }
+/* Chat windows that show the reply as formatted text join lines that have no empty line between
+   them, so the CO lines can be copied as one long line. Each "CO<n> | <statement>" starts a CO again.
+   A CO number inside a field is not taken for one: no field contains |, and the field after a real CO
+   number is the statement, never a labelled field such as "PO:" or "Reason:". */
+const MIG_CO_START_RE = /\s*(?<![A-Za-z0-9*])(?=\**\s*CO\s*\d+\s*\**\s*\|(?!\s*[A-Za-z]+\s*:))/i;
+function migSplitRunTogether(lines){
+  let joined=0; const out=[];
+  lines.forEach(l=>{ const parts=String(l).split(MIG_CO_START_RE).filter(p=>p.trim());
+    parts.forEach((p,k)=>{ if(k>0 && parts[k-1].indexOf("|")>=0) joined++; });   // a bullet or number before the first CO is not a lost line break
+    out.push(...(parts.length? parts : [l])); });
+  return { lines:out, joined };
+}
+/* COs the reply should have covered but did not. The readers leave those COs as they were, so the
+   teacher can ask for the missing lines alone and read them in. */
+function migMissingMsg(missing, total, ticked){
+  const list=missing.join(", "), one=missing.length===1;
+  return ticked
+    ? `${list} ${one?"was":"were"} ticked for rewriting but ${one?"is":"are"} not in the reply, so ${one?"it is":"they are"} still ticked.\n\nAsk the AI for the missing line${one?"":"s"}, paste ${one?"it":"them"} and read again; the COs already rewritten stay as they are.`
+    : `The reply covers ${total-missing.length} of ${total} COs. ${list} ${one?"is":"are"} not in it and ${one?"is":"are"} unchanged.\n\nAsk the AI for the missing line${one?"":"s"}, paste ${one?"it":"them"} and read again; the COs already read stay as they are.`;
+}
 /* dups: CO numbers with more than one line in the reply. The AI may have repeated a line or mixed two
    COs together, and silently keeping either line hides that, so the readers stop and say so. */
 function migParseProposal(text, c){
   const rows={}; const errs=[]; const dups=[];
-  let lines=String(text||"").split(/\r?\n/), layout="lines";
+  const sp=migSplitRunTogether(String(text||"").split(/\r?\n/));
+  let lines=sp.lines, layout= sp.joined? "joined" : "lines";
   if(!lines.some(l=>/^\s*\**\s*CO\s*\d+\s*\**\s*\|/i.test(l))){ const bl=migBlocksToLines(lines); if(bl.length){ lines=bl; layout="blocks"; } }
   lines.forEach(line=>{
     const m=/^\s*\**\s*CO\s*(\d+)\s*\**\s*\|(.*)$/i.exec(line); if(!m) return;
@@ -6621,7 +6644,9 @@ function migReadProposal(){
   });
   m.proposalAt=new Date().toISOString().slice(0,10);
   save(); renderCOs();
-  toast(n+" proposal"+(n>1?"s":"")+" read — review the flags, then draft the modification rows"+(errs.length? " ("+errs.length+" line(s) skipped)":"")+(layout==="blocks"? ". The AI did not use the one-line format, so check each statement":""));
+  toast(n+" proposal"+(n>1?"s":"")+" read — review the flags, then draft the modification rows"+(errs.length? " ("+errs.length+" line(s) skipped)":"")+(layout==="blocks"? ". The AI did not use the one-line format, so check each statement":"")+(layout==="joined"? ". The reply's line breaks were lost, so OCM separated the COs":""));
+  const missing=c.cos.map((co,i)=>rows[co.id]? null : "CO"+(i+1)).filter(Boolean);
+  if(missing.length) alert(migMissingMsg(missing, c.cos.length));
 }
 /* The referee: deterministic checks on whatever was proposed — by the AI or by hand. */
 /* Apply (C3) is the floor for a complex-problem claim: WP1 speaks of an analytical approach and
@@ -6833,6 +6858,7 @@ function migReadRewrites(){
   if(!Object.keys(rows).length){ alert(migNoLinesMsg("rewrite prompt")); return; }
   const m=migOf(c), norm=s=>String(s||"").replace(/\s+/g," ").trim().toLowerCase();
   let done=0, kept=0, skipped=0;
+  const missing=c.cos.map((co,i)=>{ const r=m.rows[co.id]; return r && r.rw && r.rw.want && !rows[co.id]? "CO"+(i+1) : null; }).filter(Boolean);
   c.cos.forEach(co=>{
     const p=rows[co.id]; if(!p) return;
     const r=m.rows[co.id];
@@ -6846,7 +6872,8 @@ function migReadRewrites(){
     delete r.rwDeclined; done++;
   });
   save(); renderCOs();
-  toast(`${done} CO${done===1?"":"s"} rewritten`+(kept? `, ${kept} left unchanged`:"")+(skipped? ` (${skipped} line${skipped===1?"":"s"} for unticked COs ignored)`:"")+" — review the flags"+(layout==="blocks"? ". The AI did not use the one-line format, so check each statement" : ""));
+  toast(`${done} CO${done===1?"":"s"} rewritten`+(kept? `, ${kept} left unchanged`:"")+(skipped? ` (${skipped} line${skipped===1?"":"s"} for unticked COs ignored)`:"")+" — review the flags"+(layout==="blocks"? ". The AI did not use the one-line format, so check each statement" : "")+(layout==="joined"? ". The reply's line breaks were lost, so OCM separated the COs" : ""));
+  if(missing.length) alert(migMissingMsg(missing, 0, true));
 }
 function migRwUndo(coId){
   const c=activeCourse(); if(!c) return; const r=migOf(c).rows[coId]; if(!r) return;
