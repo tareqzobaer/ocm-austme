@@ -6578,6 +6578,26 @@ function migGapTypes(gap){
     return _; });
   return out;
 }
+/* The Gap field as display lines. A reply may run two gaps together — "[Bloom] … would settle it +
+   [SDG] …" — so each gap label that follows some text starts a new line. Labels written side by side
+   ("[Bloom] + [SDG] one sentence") stay on one line, and the joining "+" is dropped. */
+function migGapParts(gap){
+  const t=String(gap||""), norm=x=>String(x).toLowerCase().replace(/[^a-z]/g,"");
+  const isLabel=inner=>inner.split(/\s*(?:\+|,|&|\/|\band\b)\s*/i).some(x=>MIG_GAP_TYPES.some(k=>norm(k)===norm(x)));
+  const parts=[], re=/\[([^\]]+)\]/g; let start=0, m;
+  while((m=re.exec(t))){
+    if(m.index===start || !isLabel(m[1])) continue;
+    const before=t.slice(start, m.index);
+    if(before.replace(/\[[^\]]*\]/g,"").replace(/[\s+&,;.—–-]/g,"").length<3) continue;   // only labels so far
+    parts.push(before.replace(/[\s;,]*\+?\s*$/,"").trim()); start=m.index;
+  }
+  parts.push(t.slice(start).trim());
+  return parts.filter(Boolean);
+}
+function migGapHtml(gap){
+  const p=migGapParts(gap);
+  return p.length>1? p.map(x=>`<div style="margin-top:2px">${esc(x)}</div>`).join("") : esc(p[0]||"");
+}
 /* Keep a basis tag only while its number is still claimed — an edit by hand drops the tag with the number. */
 function migPruneBasis(r){
   if(!r.basis) return;
@@ -6971,7 +6991,7 @@ function migRewritePanel(c){
       : r.rwDeclined? `<div style="color:var(--muted)"><b>Not rewritten:</b> ${esc(r.rwDeclined)}</div>` : "";
     return `<tr>
       <td style="white-space:nowrap;vertical-align:top"><b>CO${i+1}</b></td>
-      <td style="font-size:11.5px;vertical-align:top;min-width:200px">${r.gap? `<span style="color:#7a4b00">${esc(r.gap)}</span>` : '<span style="color:#2e8b57">✓ no gap left</span>'}</td>
+      <td style="font-size:11.5px;vertical-align:top;min-width:200px">${r.gap? `<div style="color:#7a4b00">${migGapHtml(r.gap)}</div>` : '<span style="color:#2e8b57">✓ no gap left</span>'}</td>
       <td style="text-align:center;vertical-align:top">${r.gap? `<input type="checkbox" ${rw.want?"checked":""} onchange="migRwSet('${co.id}','want',this.checked)" title="Include CO${i+1} in the rewrite prompt">` : ""}</td>
       <td style="vertical-align:top;min-width:240px">${r.gap? `<textarea class="di" rows="2" style="width:100%;font-size:12px" placeholder="${esc(migRwNoteExample(r.gap))}" onchange="migRwSet('${co.id}','note',this.value)">${esc(rw.note||"")}</textarea>` : ""}</td>
       <td style="font-size:11.5px;vertical-align:top;min-width:200px">${status}</td></tr>`; }).join("");
@@ -7008,7 +7028,7 @@ function v22ConvertCard(c){
       <td style="text-align:center">${migAttrCell(r,"wp","WP")}</td>
       <td style="text-align:center">${migAttrCell(r,"ea","EA")}</td>
       <td style="text-align:center">${migAttrCell(r,"sdg","")}</td>
-      <td style="font-size:11.5px;line-height:1.45">${f.length? f.map(x=>`<div style="color:${sevCol[x.sev]}">${x.sev==="danger"?"⛔":x.sev==="warn"?"⚠":"ℹ"} ${x.text}</div>`).join("") : '<span style="color:#2e8b57">✓ no issues</span>'}${r.rewritten? `<div style="color:var(--primary-dark);margin-top:3px"><b>Rewritten</b> on your request · closes ${esc(r.closes||"—")} · assessed by: ${esc(r.assessedBy||"— not stated")}</div>`:""}${migBasisHtml(r)}${r.gap? `<div style="color:#7a4b00;margin-top:3px"><b>Gap</b> ${esc(r.gap)}</div>`:""}${r.reason? `<div style="color:var(--muted);margin-top:3px">${esc(r.reason)}</div>`:""}</td>
+      <td style="font-size:11.5px;line-height:1.45">${f.length? f.map(x=>`<div style="color:${sevCol[x.sev]}">${x.sev==="danger"?"⛔":x.sev==="warn"?"⚠":"ℹ"} ${x.text}</div>`).join("") : '<span style="color:#2e8b57">✓ no issues</span>'}${r.rewritten? `<div style="color:var(--primary-dark);margin-top:3px"><b>Rewritten</b> on your request · closes ${esc(r.closes||"—")} · assessed by: ${esc(r.assessedBy||"— not stated")}</div>`:""}${migBasisHtml(r)}${r.gap? `<div style="color:#7a4b00;margin-top:3px"><b>Gap</b> ${migGapHtml(r.gap)}</div>`:""}${r.reason? `<div style="color:var(--muted);margin-top:3px"><b>Reason</b> ${esc(r.reason)}</div>`:""}</td>
       <td class="no-print" style="white-space:nowrap"><button class="icon-btn" title="Edit this proposal" onclick="migEditToggle('${co.id}')">✎</button></td>
     </tr>
     ${editing? `<tr><td colspan="9" style="background:#f4faf8">
