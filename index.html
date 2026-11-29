@@ -8157,7 +8157,7 @@ function docOutline(c){
     <tr><th rowspan="2" style="width:50px">Sl. No.</th><th rowspan="2">COs</th><th rowspan="2" style="width:80px">POs</th><th colspan="3">Bloom's Taxonomy</th></tr>
     <tr><th style="width:60px">C</th><th style="width:60px">A</th><th style="width:60px">P</th></tr></thead>
     <tbody>${coRows || '<tr><td colspan="6" style="text-align:center">Define COs in the "COs & CO–PO Mapping" Section</td></tr>'}</tbody></table>
-  ${fwV3(c)? `<p style="font-size:11px;color:#555;margin:2px 0 10px">PO Indicators are shown in brackets with their PO (below it when there are several), numbered as in the programme's indicator set — <b>${esc((piSet(courseSetId(c))||{}).name||"course-specific list")}</b>.</p>`:""}
+  ${fwV3(c)? `<p class="no-print" style="font-size:11px;color:#555;margin:2px 0 10px">PO Indicators are shown in brackets with their PO (below it when there are several), numbered as in the programme's indicator set — <b>${esc((piSet(courseSetId(c))||{}).name||"course-specific list")}</b>.</p>`:""}
   <h2>14. Mapping of COs with Knowledge Profiles, Complex Engineering Problem Solving (CEP), Complex Engineering Activities (CEA)${fwV3(c)? ", and Sustainable Development Goals (SDG)":""}</h2>
   <table class="tbl"><thead><tr><th style="width:90px">Course Outcome</th><th>Knowledge Profile (${fwV3(c)? "WK1–WK9":"K1–K8"})</th><th>CEP (${fwV3(c)? "WP1–WP7":"P1–P7"})</th><th>CEA (${fwV3(c)? "EA1–EA5":"A1–A5"})</th>${fwV3(c)? '<th style="width:110px">SDG</th>':''}</tr></thead>
     <tbody>${kpRows || `<tr><td colspan="${fwV3(c)?5:4}" style="text-align:center">—</td></tr>`}</tbody></table>
