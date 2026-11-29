@@ -2973,8 +2973,8 @@ function topicPlanCard(c){
     </table></div>
     <div class="btn-row">
       <button class="btn secondary small" onclick="addTopic();renderTLA()">+ Add Topic</button>
-      <button class="btn secondary small" onclick="exportTopicsCSV()" title="Downloads a CSV (Topic, Planned Contact Hours) — includes the current topics, so it doubles as an export for editing in Excel">⬇ Topics Template (CSV)</button>
-      <label class="btn secondary small" style="cursor:pointer" title="The imported file becomes the topic list (after a confirmation) — topics whose name matches keep their Actual Hours, variation reasons, Related COs and topic-specific activities">⬆ Import Topics (CSV)<input type="file" accept=".csv" style="display:none" onchange="importTopicsCSV(this)"></label>
+      <button class="btn secondary small" onclick="exportTopicsCSV()" title="Downloads a CSV (Topic, Planned Contact Hours, Related COs) — includes the current topics, so it doubles as an export for editing in Excel">⬇ Topics Template (CSV)</button>
+      <label class="btn secondary small" style="cursor:pointer" title="The imported file becomes the topic list (after a confirmation). A Related COs column (for example CO2, CO3) sets each topic's COs. Topics whose name matches keep their Actual Hours, variation reasons and topic-specific activities, and their Related COs where the file names none">⬆ Import Topics (CSV)<input type="file" accept=".csv" style="display:none" onchange="importTopicsCSV(this)"></label>
     </div>
   </div>`;
 }
@@ -8269,8 +8269,8 @@ function docSpec(c){
     <tr><td></td><th style="text-align:right">Total</th><th style="text-align:center">${totalPlanned}</th><td class="no-print"></td></tr></tbody></table>
   <div class="no-print btn-row">
     <button class="btn secondary small" onclick="addTopic()">+ Add Topic</button>
-    <button class="btn secondary small" onclick="exportTopicsCSV()" title="Downloads a CSV (Topic, Planned Contact Hours) — includes the current topics, so it doubles as an export for editing in Excel">⬇ Topics Template (CSV)</button>
-    <label class="btn secondary small" style="cursor:pointer" title="The imported file becomes the topic list (after a confirmation) — topics whose name matches keep their Actual Hours and variation reasons">⬆ Import Topics (CSV)<input type="file" accept=".csv" style="display:none" onchange="importTopicsCSV(this)"></label>
+    <button class="btn secondary small" onclick="exportTopicsCSV()" title="Downloads a CSV (Topic, Planned Contact Hours, Related COs) — includes the current topics, so it doubles as an export for editing in Excel">⬇ Topics Template (CSV)</button>
+    <label class="btn secondary small" style="cursor:pointer" title="The imported file becomes the topic list (after a confirmation). A Related COs column (for example CO2, CO3) sets each topic's COs. Topics whose name matches keep their Actual Hours and variation reasons">⬆ Import Topics (CSV)<input type="file" accept=".csv" style="display:none" onchange="importTopicsCSV(this)"></label>
   </div>
   ${labActivitiesTable(c)}
   <h2>5. Assessments</h2>
@@ -9235,9 +9235,10 @@ function addTopic(){
 function exportTopicsCSV(){
   const c = activeCourse(); if(!c) return;
   ensureAust(c);
-  const lines = [["Topic","Planned Contact Hours"].map(csvCell).join(",")];
-  c.aust.spec.topics.forEach(t=>lines.push([t.name||"", t.planned||""].map(csvCell).join(",")));
-  if(!c.aust.spec.topics.length) lines.push(["(topic name)",""].map(csvCell).join(","));
+  const coNo = id=>{ const k=c.cos.findIndex(co=>co.id===id); return k<0? "" : "CO"+(k+1); };
+  const lines = [["Topic","Planned Contact Hours","Related COs"].map(csvCell).join(",")];
+  c.aust.spec.topics.forEach(t=>lines.push([t.name||"", t.planned||"", (t.cos||[]).map(coNo).filter(Boolean).join(", ")].map(csvCell).join(",")));
+  if(!c.aust.spec.topics.length) lines.push(["(topic name)","",""].map(csvCell).join(","));
   downloadFile(`${(c.code||"course").replace(/\s+/g,"_")}_topics_template.csv`, lines.join("\n"), "text/csv");
   toast("Template downloaded — edit in Excel, then Import Topics (CSV)");
 }
@@ -9248,32 +9249,41 @@ function importTopicsCSV(input){
   reader.onload = e => {
     ensureAust(c);
     let rows = parseCSV(String(e.target.result)).filter(r=>r.some(x=>String(x).trim()));
-    if(rows.length && /topic/i.test(rows[0][0]||"")) rows = rows.slice(1);   // header row
-    let skipped = 0;
+    /* Related COs: an optional column, found by its header ("Related COs", "COs") or, in a file without
+       a header, taken from the third column when it holds CO numbers ("CO2, CO3" or "2, 3"). Where the
+       file names COs for a topic they set its links; where it names none, a topic whose name matches
+       keeps the links it had. Other columns (a week number, notes) are ignored. */
+    let coCol = -1;
+    if(rows.length && /topic/i.test(rows[0][0]||"")){ coCol = rows[0].findIndex(h=>/\bCOs?\b/.test(String(h||""))); rows = rows.slice(1); }   // header row
+    else if(rows.some(r=>/^\s*(?:CO\s*)?\d+(?:\s*[,;\/&]\s*(?:CO\s*)?\d+)*\s*$/i.test(String(r[2]||"")))) coCol = 2;
+    let skipped = 0, unknownCO = 0;
+    const coIds = cell=>{ const ids=[]; String(cell||"").replace(/(?:CO\s*)?(\d+)/gi, (m,n)=>{ const co=c.cos[+n-1]; if(!co) unknownCO++; else if(ids.indexOf(co.id)<0) ids.push(co.id); return m; }); return ids; };
     const parsed = [];
     rows.forEach(r=>{
       const name = String(r[0]||"").trim();
       let planned = String(r[1]||"").trim();
       if(!name){ skipped++; return; }
       if(planned && isNaN(parseFloat(planned))){ planned = ""; skipped++; }
-      if(!parsed.some(p=>p.name.toLowerCase()===name.toLowerCase())) parsed.push({ name, planned });
+      const ids = coCol>=0? coIds(r[coCol]) : [];
+      if(!parsed.some(p=>p.name.toLowerCase()===name.toLowerCase())) parsed.push({ name, planned, cos: ids.length? ids : null });
     });
-    if(!parsed.length){ toast("No valid topic rows found — expected columns: Topic, Planned Contact Hours"); input.value=""; return; }
+    if(!parsed.length){ toast("No valid topic rows found — expected columns: Topic, Planned Contact Hours, and optionally Related COs"); input.value=""; return; }
     const keep = {};
     c.aust.spec.topics.forEach(t=>{ if(t.name) keep[t.name.toLowerCase()] = t; });
     const matched = parsed.filter(p=>keep[p.name.toLowerCase()]).length;
     const existing = c.aust.spec.topics.filter(t=>t.name||t.planned).length;
-    if(existing && !confirm(`Import ${parsed.length} topic(s) from the file?\n\nThis replaces the current list of ${existing} topic(s). ${matched} matching topic name(s) keep their Actual Hours and variation reasons.`)){ input.value=""; return; }
+    const linked = parsed.filter(p=>p.cos).length;
+    if(existing && !confirm(`Import ${parsed.length} topic(s) from the file?\n\nThis replaces the current list of ${existing} topic(s). ${matched} matching topic name(s) keep their Actual Hours and variation reasons.${linked? ` The file's Related COs set the COs of ${linked} topic(s).` : ""}`)){ input.value=""; return; }
     c.aust.spec.topics = parsed.map(p=>{
       const old = keep[p.name.toLowerCase()];
       return { name: p.name, planned: p.planned, actual: old? old.actual : "", reason: old? old.reason : "",
-               cos: (old && Array.isArray(old.cos))? old.cos : [], tla: (old && Array.isArray(old.tla))? old.tla : [],
+               cos: p.cos? p.cos : ((old && Array.isArray(old.cos))? old.cos : []), tla: (old && Array.isArray(old.tla))? old.tla : [],
                res: (old && Array.isArray(old.res))? old.res : [],
                resExcl: (old && Array.isArray(old.resExcl))? old.resExcl : [],
                tlaExcl: (old && Array.isArray(old.tlaExcl))? old.tlaExcl : [] };
     });
     save(); renderTab(window._currentTab || "docs");
-    toast(`${parsed.length} topic(s) imported${matched? " — "+matched+" kept their actual hours":""}${skipped? " · "+skipped+" line(s)/value(s) skipped":""}`);
+    toast(`${parsed.length} topic(s) imported${matched? " — "+matched+" kept their actual hours":""}${linked? " · related COs set for "+linked+" topic(s)":""}${unknownCO? " · "+unknownCO+" CO number(s) not in this course ignored":""}${skipped? " · "+skipped+" line(s)/value(s) skipped":""}`);
     input.value = "";
   };
   reader.readAsText(file);
