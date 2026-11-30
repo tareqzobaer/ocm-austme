@@ -6501,14 +6501,15 @@ function migRewritePromptText(c){
   L.push("R2. Every attribute on a rewritten line must be justified by the NEW wording under rules 3, 4, 4c, 4f and 6; tag it (D) where the new wording names or plainly entails it. Inherited (R) records keep their tag. Nothing is tagged (E): an enhancement is either written into the statement, and then tagged (D), or left in the Gap. WP follows rule 4a exactly as in the conversion: a rewrite never adds a WP number the Version 2.2 outline did not claim, and gives no WP below C4 or without an open-ended assessment that the course already has.");
   L.push("R3. Level. Keep the recorded level. Change it only where the CO's gap is [Bloom] AND the teacher's note shows that the course teaches and assesses the outcome at the new level; then choose a verb that belongs to the new level and begin the Reason with \"Level changed from <old> to <new>\". Without such a note, you may instead keep the level and replace the verb with one that belongs to it, where that keeps the intended learning. Otherwise keep the level and leave the gap. Never change the domain (C, A or P).");
   L.push("R4. PO. Keep the proposed PO unless the gap is [PO-alignment]; then you may move the CO to the PO it really serves, with that PO's indicator, and say so in the Reason.");
-  L.push("R5. ASSESSMENT. Every rewritten line names, in the Assessment field, the assessment task the teacher must set to show that students achieve the new claim — concrete enough to write an examination question or assignment brief from: what students are given and what they must produce. This is where the particulars of the teacher's note go."+(OL.length? " Use an assessment the course plan already lists, where one fits." : "")+" Where the teacher's note contradicts a rewrite, or a rewrite would need a topic the course does not cover, do not rewrite: return the current proposal unchanged, with Closes: — and Assessment: —, and give the reason in the Reason field.");
+  L.push("R5. ASSESSMENT. Every rewritten line names, in the Assessment field, the assessment task the teacher must set to show that students achieve the new claim — concrete enough to write an examination question or assignment brief from: what students are given and what they must produce. This is where the particulars of the teacher's note go."+(OL.length? " Use an assessment the course plan already lists, where one fits." : "")+" Where the teacher's note contradicts a rewrite, or a rewrite would need a topic the course does not cover, do not rewrite: return the current proposal unchanged, with Closes: — and Assessment: —, give the reason in the Reason field, and say in the Plan field what would close its gaps (rule R10).");
   L.push("R6. A [Record-conflict] gap records Version 2.2 claims the conversion dropped or trimmed, or an inherited attribute that conflicts with Version 3. A rewrite may restore a dropped WP only where the new level is C4 or above, the course already has an open-ended assessment of the CO, and the cap in rule 4a still holds; otherwise return the CO unchanged so that the teacher can confirm the record. Never remove an inherited attribute yourself.");
   L.push("R7. A partial fix is allowed. Closes lists the gap types the rewrite closes; the Gap field states what is left, with its type label, or —.");
   L.push("R8. An [SDG] gap is closed only by wording that makes the goal part of what students do and are assessed on — for example comparing energy use, emissions or recyclability — never by naming the goal alone. Use the goal the gap or the teacher's note names; it is then claimed (D) under rule 7.");
-  L.push("R9. An [Evidence] gap is not closed by a rewrite: WP needs the outline's P claim and an open-ended assessment that the course already has, and new wording supplies neither. Leave [Evidence] in the Gap; a rewrite may still close the CO's other gaps.");
+  L.push("R9. An [Evidence] gap is not closed by a rewrite: WP needs the outline's P claim and an open-ended assessment that the course already has, and new wording supplies neither. Leave [Evidence] in the Gap, and say in the Plan field which open-ended assessment to set in this offering, so that the evidence exists; under the strict WP rules the WP itself can be claimed only once the outline also claims the P, at its next revision. A rewrite may still close the CO's other gaps.");
+  L.push("R10. PLAN. For every gap still open on a line — whether the CO was rewritten in part or returned unchanged — the Plan field gives one concrete step per gap that the teacher takes in THIS offering to close it, each step beginning with its gap label: what to teach, what assessment to set and what students would produce, or which claim to confirm or drop. The gap must be closed this semester, so every step fits the coming offering's teaching and assessment. Build each step on the teacher's note and "+(OL.length? "the course plan" : "the CO's own subject")+"; where a step needs a topic the course does not cover, say that it has to be added to this offering's plan. Keep each step to one sentence in plain words. A line with no gap left has Plan: —.");
   L.push("");
   L.push(...migGapLines());
-  L.push("In this step the ALIGNMENT GAP labels describe only what a rewrite leaves open; rules R1–R9 decide what the statement, the level and the PO may change.");
+  L.push("In this step the ALIGNMENT GAP labels describe only what a rewrite leaves open; rules R1–R10 decide what the statement, the level and the PO may change.");
   L.push("");
   L.push("SELF-CHECK before you write the output:");
   L.push("- One line for each CO listed above, no line for any other CO, and nothing carried over from one CO to another.");
@@ -6526,6 +6527,7 @@ function migRewritePromptText(c){
   L.push("- No level change without a [Bloom] gap and a teacher's note that supports it; no change of domain.");
   L.push("- No PO change without a [PO-alignment] gap.");
   L.push("- Every rewritten line has an Assessment task; every unchanged line has Closes: — and Assessment: —.");
+  L.push("- Every line with a gap still open has a Plan with one concrete step per open gap for THIS offering, each beginning with its label; a line with no gap left has Plan: —.");
   L.push("- Every proposed PO has a PI, and the rule 6c comparison is done for each PI.");
   L.push("- An SDG on a rewritten line is plainly entailed by what students do in the new wording, never added by name alone.");
   L.push("- No Reason or Gap cites a rule number or mentions a committee.");
@@ -6534,7 +6536,7 @@ function migRewritePromptText(c){
   L.push(MIG_ONE_CO_NOTE);
   L.push("");
   L.push("OUTPUT — exactly one line per CO listed, in this order, with an empty line between COs, and nothing else: no introduction, no headings, no bullet points, no bold, no code block and no markdown table. OCM reads these lines automatically, so each CO must be ONE line that begins with CO<n> | and separates its fields with |, with no | inside any field; any other layout cannot be read. The empty line keeps the COs apart in chat windows that join lines without one:");
-  L.push("CO<n> | <rewritten statement beginning with a capital letter, or the current one if unchanged> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Closes: <[type] + [type], or —> | Assessment: <the assessment task, or —> | Gap: <[type] what is left, with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
+  L.push("CO<n> | <rewritten statement beginning with a capital letter, or the current one if unchanged> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Closes: <[type] + [type], or —> | Assessment: <the assessment task, or —> | Gap: <[type] what is left, with one possible enhancement, or —> | Plan: <[type] one concrete step for this offering per gap still open, or —> | Reason: <one sentence naming what changed and why>");
   L.push("");
   L.push("Illustrative examples only — do not copy their values. Each input is a conversion example; each output obeys every rule above.");
   L.push("");
@@ -6544,7 +6546,7 @@ function migRewritePromptText(c){
   L.push(" Current proposal: "+X.co10);
   L.push(" Teacher's note: for a given cooling load, students compute the power input and COP of the system with and without the intercooler and compare its energy use; the course has no design project");
   L.push("Example A — output (rewritten at the same level):");
-  L.push(`CO10 | Analyze the steady-state performance and energy use of a two-stage vapor-compression refrigeration system with and without an intercooler | PO: 2 | Level: C4 | WK: 3 (D) | WP: — | EA: — | PI: ${p2c} | SDG: 7 (D) | Closes: [SDG] | Assessment: an assignment task like the one in the note: for a given cooling load, students compute the power input and COP of the system with and without the intercooler and compare the energy use | Gap: [Evidence] the Version 2.2 outline claimed no P for this CO and the course has no open-ended assessment of it, so no WP is claimed; an open-ended task that analyzes the cycle as a system would have to be added, and claimed in the outline, before WP1 and WP7 could be claimed in a future offering | Reason: "analyze" and C4 are kept; the note supplies the comparison of energy use, which makes SDG 7 part of what students do and are assessed on; WK3 because cycle analysis rests on thermodynamic fundamentals; ${p2c} matches the analysis and its WK3 is carried; the [Evidence] gap stays open because new wording cannot supply the assessment that WP needs.`);
+  L.push(`CO10 | Analyze the steady-state performance and energy use of a two-stage vapor-compression refrigeration system with and without an intercooler | PO: 2 | Level: C4 | WK: 3 (D) | WP: — | EA: — | PI: ${p2c} | SDG: 7 (D) | Closes: [SDG] | Assessment: an assignment task like the one in the note: for a given cooling load, students compute the power input and COP of the system with and without the intercooler and compare the energy use | Gap: [Evidence] the Version 2.2 outline claimed no P for this CO and the course has no open-ended assessment of it, so no WP is claimed; an open-ended task that analyzes the cycle as a system would have to be added, and claimed in the outline, before WP1 and WP7 could be claimed in a future offering | Plan: [Evidence] in this offering, set an open-ended assignment in which students choose the intercooler pressure that gives the lowest power input for a given cooling load and justify the choice, so that the evidence exists; WP1 and WP7 can then be claimed once the outline claims P1 and P7 | Reason: "analyze" and C4 are kept; the note supplies the comparison of energy use, which makes SDG 7 part of what students do and are assessed on; WK3 because cycle analysis rests on thermodynamic fundamentals; ${p2c} matches the analysis and its WK3 is carried; the [Evidence] gap stays open because new wording cannot supply the assessment that WP needs.`);
   L.push("");
   L.push("Example B — input:");
   L.push("CO15");
@@ -6552,7 +6554,7 @@ function migRewritePromptText(c){
   L.push(" Current proposal: "+X.co15);
   L.push(" Teacher's note: students describe the stages one by one; there is no task on the cure of a whole part or on how the stages interact");
   L.push("Example B — output (not rewritten):");
-  L.push(X.co15.replace(/ \| Gap: /, " | Closes: — | Assessment: — | Gap: ").replace(/ \| Reason: .*$/, " | Reason: not rewritten, because the teacher's note says students only describe the stages: WP needs C4 and an open-ended assessment of the whole cure, which the course does not set, so the dropped P1 and P7 stay recorded in the Gap for the teacher to confirm."));
+  L.push(X.co15.replace(/ \| Gap: /, " | Closes: — | Assessment: — | Gap: ").replace(/ \| Reason: .*$/, " | Plan: [Record-conflict] confirm on this offering's CO Modification Request Form that P1 and P7 are dropped, since the course sets no C4 task on curing a whole part | Reason: not rewritten, because the teacher's note says students only describe the stages: WP needs C4 and an open-ended assessment of the whole cure, which the course does not set, so the dropped P1 and P7 stay recorded in the Gap for the teacher to confirm."));
   L.push("");
   L.push(`NOW WRITE THE OUTPUT for ${T.map(x=>"CO"+(x.i+1)).join(", ")}: ${T.length===1? "one line" : "one line each, with an empty line between them"}, in the OUTPUT format above, and nothing else.`);
   return L.join("\n");
@@ -6632,13 +6634,13 @@ const MIG_FIELD_ALIASES = { "statement":"statement", "proposed statement":"state
   "ea":"EA", "complex engineering activities":"EA", "complex activities":"EA",
   "pi":"PI", "indicator":"PI", "indicators":"PI", "po indicator":"PI", "po indicators":"PI",
   "sdg":"SDG", "sdgs":"SDG", "gap":"Gap", "alignment gap":"Gap", "reason":"Reason", "rationale":"Reason",
-  "closes":"Closes", "assessment":"Assessment", "assessed by":"Assessment" };
+  "closes":"Closes", "assessment":"Assessment", "assessed by":"Assessment", "plan":"Plan", "next steps":"Plan" };
 function migBlocksToLines(lines){
   const out=[]; let cur=null, last=null;
   const flush=()=>{ if(!cur) return;
     const fl=cur.f, v=k=>String(fl[k]||"").replace(/\|/g,"/").trim();
     const parts=["CO"+cur.n, v("statement")||cur.head||""];
-    ["PO","Level","WK","WP","EA","PI","SDG","Closes","Assessment","Gap","Reason"].forEach(k=>{ if(fl[k]!==undefined) parts.push(k+": "+v(k)); });
+    ["PO","Level","WK","WP","EA","PI","SDG","Closes","Assessment","Gap","Plan","Reason"].forEach(k=>{ if(fl[k]!==undefined) parts.push(k+": "+v(k)); });
     out.push(parts.join(" | ")); cur=null; last=null; };
   lines.forEach(raw=>{
     const l=String(raw).replace(/\*\*|__/g,"").replace(/^\s*#{1,6}\s*/,"").trim();
@@ -6694,7 +6696,7 @@ function migParseProposal(text, c){
     const m=/^\s*\**\s*CO\s*(\d+)\s*\**\s*\|(.*)$/i.exec(line); if(!m) return;
     const idx=+m[1]-1; const co=c.cos[idx]; if(!co){ errs.push("CO"+(idx+1)+" is not in this course"); return; }
     const parts=m[2].split("|").map(x=>x.trim());
-    const r={ statement:"", po:[], lvl:"", wk:[], wp:[], ea:[], pi:[], sdg:[], gap:"", reason:"", closes:"", assessedBy:"", basis:{wk:{},wp:{},ea:{},sdg:{}} };
+    const r={ statement:"", po:[], lvl:"", wk:[], wp:[], ea:[], pi:[], sdg:[], gap:"", reason:"", closes:"", assessedBy:"", plan:"", basis:{wk:{},wp:{},ea:{},sdg:{}} };
     parts.forEach((pt,k)=>{
       const lab=/^([A-Za-z]+)\s*:\s*(.*)$/.exec(pt);
       if(!lab){ if(k===0 && !r.statement) r.statement=pt; return; }
@@ -6707,7 +6709,8 @@ function migParseProposal(text, c){
       else if(key==="pi") r.pi=(val.match(/\b(\d{1,2})([a-z])\b/gi)||[]).map(x=>x.toLowerCase());
       else if(key==="sdg"){ r.sdg=numsIn(val,17); r.basis.sdg=migTagsIn(val); }
       else if(key==="gap") r.gap=migGapText(val);
-      else if(key==="closes") r.closes=migGapText(val);       // the rewrite prompt's two extra fields
+      else if(key==="closes") r.closes=migGapText(val);       // the rewrite prompt's extra fields
+      else if(key==="plan") r.plan=migGapText(val);
       else if(key==="assessment" || key==="obliges") r.assessedBy=migGapText(val);   // "Obliges" was this field's first name
       else if(key==="reason") r.reason=val;
     });
@@ -6898,9 +6901,11 @@ function migRefereeFlags(c, co){
      and assess the new claim, so it must name that task; the PO moves only for [PO-alignment], and
      the level only for [Foundational] or [Bloom] — judged against the conversion's proposal (.pre),
      so a level the C3 policy already raised is not counted again. */
+  if(r.rwDeclined && gt.length && !r.rwPlan) f.push({sev:"info", text:"Not rewritten, and the reply did not say how to close the gap in this offering. Tick the CO again to ask for the steps."});
   const pre = r.rewritten? (r.pre||{}) : null, preTypes = pre? migGapTypes(pre.gap) : [];
   if(pre){
     const same=(a,b)=>JSON.stringify((a||[]).slice().sort())===JSON.stringify((b||[]).slice().sort());
+    if(gt.length && !r.rwPlan) f.push({sev:"info", text:"The rewrite reply did not say how to close the gap still open in this offering. Tick the CO again to ask for the steps."});
     if(!r.assessedBy) f.push({sev:"warn", text:"Rewritten without saying how it will be assessed. A rewritten CO must be taught and assessed this semester — add the assessment task, or undo the rewrite."});
     const nWords=String(r.statement||"").trim().split(/\s+/).filter(Boolean).length;
     if(nWords>25) f.push({sev:"warn", text:`The rewritten statement runs to ${nWords} words. A CO reads best at about 20: keep what students do and the demand that closes the gap, and move the rest to the assessment task.`});
@@ -6964,7 +6969,7 @@ function migEditToggle(coId){ window._migEdit = (window._migEdit===coId)? null :
 /* ===== The opt-in rewrite panel =====
    A row keeps the conversion's proposal in .pre once rewritten, so ↺ Undo restores it exactly; .rw
    holds the teacher's choice and note, which survive undo and a fresh conversion proposal. */
-const MIG_RW_STATE = ["pre","rewritten","closes","assessedBy","rwDeclined"];
+const MIG_RW_STATE = ["pre","rewritten","closes","assessedBy","rwDeclined","rwPlan"];
 const MIG_RW_SNAP  = ["statement","po","lvl","wk","wk9","wp","ea","pi","sdg","gap","reason","basis"];
 function migRwToggle(){ window._migRwOpen = !window._migRwOpen; renderCOs(); }
 function migRwSet(coId, field, val){
@@ -6988,10 +6993,11 @@ function migReadRewrites(){
     if(!r || !(r.rw && r.rw.want)){ skipped++; return; }       // only the COs the teacher ticked
     r.rw.want=false;                                              // answered; tick it again to try once more
     if(!migGapTypes(p.closes).length && norm(p.statement)===norm(r.statement||co.statement)){
-      r.rwDeclined = p.reason || "Returned unchanged."; kept++; return; }
+      r.rwDeclined = p.reason || "Returned unchanged."; if(p.plan) r.rwPlan=p.plan; else delete r.rwPlan; kept++; return; }
     if(!r.pre){ r.pre={}; MIG_RW_SNAP.forEach(k=>{ if(r[k]!==undefined) r.pre[k]=JSON.parse(JSON.stringify(r[k])); }); }
     Object.assign(r, { statement:p.statement, po:p.po.length? p.po : (r.po||[]), lvl:p.lvl||r.lvl, wk:p.wk, wk9:p.wk.indexOf(9)>=0,
       wp:p.wp, ea:p.ea, pi:p.pi, sdg:p.sdg, gap:p.gap, reason:p.reason, basis:p.basis, closes:p.closes, assessedBy:p.assessedBy, rewritten:true });
+    if(p.plan) r.rwPlan=p.plan; else delete r.rwPlan;
     delete r.rwDeclined; done++;
   });
   save(); renderCOs();
@@ -7013,13 +7019,92 @@ const MIG_RW_NOTE_EXAMPLES = [
   ["PO-alignment",    "e.g., students list the applicable codes, then check a given design against them"],
   ["Bloom",           "e.g., students work out three options and judge which best meets the stated requirement"],
   ["Wording",         "e.g., students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters"],
-  ["SDG",             "e.g., students compare the energy use, emissions or recyclability of two design options"]];
+  ["SDG",             "e.g., students compare the energy use, emissions or recyclability of two design options"],
+  ["Evidence",        "e.g., the course has a design assignment, but it is not tagged to this CO — or: there is no open-ended task yet"]];
 /* An [Evidence] gap needs an assessment the course already has, which new wording cannot supply; a
-   CO whose only gap is [Evidence] is not offered for rewriting. */
+   CO whose only gap is [Evidence] can still be ticked, and the reply gives the steps to take in this offering. */
 function migRwCanClose(gap){ return migGapTypes(gap).some(t=>t!=="Evidence"); }
 function migRwNoteExample(gap){
   const t=migGapTypes(gap), hit=MIG_RW_NOTE_EXAMPLES.find(([k])=>t.indexOf(k)>=0);
   return hit? hit[1] : "e.g., what students are given, and what they have to produce";
+}
+/* What it would take to mark WP, EA or an SDG on each CO — worked out by OCM from the rules and the
+   course's own data (the Version 2.2 record, the proposed PO and level, and the assessments tagged to
+   the CO), with the AI's gap suggestion added where there is one. A list of changes for the teacher
+   to weigh for this offering; nothing here changes a claim. */
+function migMarkPaths(c, co, r){
+  const pos=r.po||[], parts=migGapParts(r.gap);
+  const gapSays=lbl=>{ const p=parts.find(x=>x.indexOf("["+lbl+"]")>=0); return p? p.replace(/^\s*(\[[^\]]+\]\s*\+?\s*)+/,"").trim() : ""; };
+  const lvM=/^([CAP])(\d)$/.exec(r.lvl||""); const lvl = lvM? +lvM[2] : coLevelNum(co);
+  const dom = lvM? lvM[1] : (co.btDomain||"Cognitive").charAt(0);
+  const rec=co.wp||[], veh=migOpenEnded(c, co);
+  const mine=(c.assessments||[]).filter(a=>a.type!=="Class Performance" && a.type!=="Attendance" && (a.items||[]).some(q=>q.coId===co.id));
+  const isProjLab=a=>MIG_OPEN_TYPES.indexOf(a.type)>=0 || MIG_OPEN_NAME_RE.test(a.name||"");
+  const projLab=mine.filter(isProjLab), anyProjLab=(c.assessments||[]).some(isProjLab);
+  const poTxt="PO"+(pos.join(", PO")||"—"), out={};
+  /* WP: the strict rules — PO1–PO6, C4 or above, P claimed in the Version 2.2 outline, an open-ended assessment. */
+  if(!cepPOs(pos).length) out.wp={ st:"na", head:`Not for ${poTxt}`, items:["WP belongs to the complex-problem POs, PO1–PO6."] };
+  else if((dom!=="C" || lvl<MIG_WP_MIN_LEVEL) && !(r.wp||[]).length)
+    out.wp={ st:"na", head:`Not at ${dom}${lvl}`, items:[`WP needs an outcome at C4 or above. At ${dom}${lvl} this CO builds knowledge or applies a method, which is a proper role; raising its level would change what is taught and examined, so it is a matter for the committee, not a wording fix.`] };
+  else {
+    const need=[];
+    if(dom!=="C" || lvl<MIG_WP_MIN_LEVEL) need.push(`WP needs C4 or above; at ${dom}${lvl}, drop it, or raise the level only if students really analyze, evaluate or design, which the committee must approve.`);
+    if(veh.kind==="no") need.push(`Set an open-ended assessment of this CO this offering: a design project, open-ended assignment, case study or lab investigation${veh.names.length? ". It is now measured only by "+veh.names.join(", ") : ""}.`);
+    else if(veh.kind==="maybe"){
+      const unweighted=mine.filter(a=>veh.names.indexOf(a.name||a.type||"an assessment")>=0 && !(parseFloat(a.weightPct)>0));
+      need.push(`Make sure ${veh.names.join(", ")} is open-ended (a design task, case study or investigation, not a set of standard problems)${unweighted.length? ", and give it a weight in the marks distribution" : ""}.`); }
+    else if(veh.kind==="plan") need.push("Tag the open-ended assessment's questions to this CO in the Assessments Section, so the evidence can be seen.");
+    else if(veh.kind==="none") need.push("Set an open-ended assessment of this CO and tag its questions to the CO in the Assessments Section.");
+    if(!rec.length) need.push("The Version 2.2 outline claims no P for this CO, so under the strict rules WP cannot be added in this migration. It can be claimed once the outline claims the P, at its next revision.");
+    const g=gapSays("Evidence"); if(g) need.push("The AI suggests: "+g);
+    if((r.wp||[]).length) out.wp={ st: need.length? "warn" : "ok", head:`Marked: WP${r.wp.join(", WP")}`, items:need };
+    else if(!need.length) out.wp={ st:"can", head:"Can be marked", items:[`The outline claims P${rec.join(", P")}, the CO is at C${lvl} and an open-ended assessment measures it: keep WP1 and one or two attributes the course evidences, and name the conflicting requirement or non-obvious element in the Reason.`] };
+    else out.wp={ st:"need", head: rec.length? "To mark WP" : "Not in this migration", items:need };
+  }
+  /* EA: the CO's wording must name a complex engineering activity; normally PO9, with a project or lab. */
+  if((r.ea||[]).length) out.ea={ st:"ok", head:`Marked: EA${r.ea.join(", EA")}`, items:[] };
+  else if(!ceaPOs(pos).length && !projLab.length)
+    out.ea={ st:"na", head:"Unlikely for this CO", items:[ anyProjLab
+      ? `EA goes with PO9 and with project, lab or design work; this CO is on ${poTxt} and no such work assesses it.`
+      : `EA goes with PO9 and with project, lab or design work; this course has neither for this CO, and IQAC's guidance is not to claim EA for a lecture course.` ] };
+  else {
+    const need=[];
+    if(!ceaPOs(pos).length) need.push(`EA is normally claimed with PO9, the only PO written in terms of complex engineering activities; on ${poTxt} it would be unusual.`);
+    need.push("The wording would have to name a complex engineering activity, for example a project or lab in which students use diverse resources or resolve interacting technical and non-technical issues.");
+    if(!projLab.length) need.push("A project, lab or design activity that assesses this CO this offering would be needed.");
+    out.ea={ st:"need", head:"To mark EA", items:need };
+  }
+  /* SDG: only on PO2, PO3 or PO6, written into what students do, and assessed this offering. */
+  if(!pos.some(p=>[2,3,6].indexOf(p)>=0)) out.sdg={ st:"na", head:`Not for ${poTxt}`, items:["Goals are marked only on PO2, PO3 or PO6."] };
+  else if((r.sdg||[]).length) out.sdg={ st:"ok", head:`Marked: SDG ${r.sdg.join(", ")}`, items:["Make sure a week of teaching and an assessment this offering evidence it."] };
+  else {
+    /* An SDG is evidenced by a task students work through, so a quiz or the final is not offered as the place for it. */
+    const taskRe=/assignment|project|lab|design|case|report|presentation/i;
+    const need=[], g=gapSays("SDG"), tasks=mine.filter(a=>["Assignment","Project","Lab/Sessional","Final Report","Presentation"].indexOf(a.type)>=0 || taskRe.test(a.name||"")).map(a=>a.name).slice(0,2);
+    if(g) need.push("The AI suggests: "+g);
+    need.push("Write the goal into what students do and are assessed on, for example comparing material use, energy or emissions; naming the goal is not enough.");
+    need.push(tasks.length? `Assess it this offering, for example in ${tasks.join(" or ")}.` : "Assess it this offering in an assignment or project tagged to this CO.");
+    need.push("To do this, tick the CO in the rewrite step below and describe the task.");
+    out.sdg={ st:"need", head:"To mark an SDG", items:need };
+  }
+  return out;
+}
+function migMarkToggle(){ window._migMarkOpen = window._migMarkOpen===false; renderCOs(); }
+function migMarkPanel(c){
+  const m=migOf(c); if(!m.proposalAt) return "";
+  const open = window._migMarkOpen!==false;
+  const head=`<h3 style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;user-select:none" onclick="migMarkToggle()"><span class="fold-caret">${open? "&#9662;":"&#9656;"}</span> What it takes to mark WP, EA and SDGs</h3>`;
+  if(!open) return `<div class="no-print" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">${head}</div>`;
+  const col={ ok:"#2e8b57", can:"#2e8b57", warn:"#b06a00", need:"#7a4b00", na:"var(--muted)" };
+  const cell=x=>`<div style="color:${col[x.st]};font-weight:600">${esc(x.head)}</div>${x.items.length? `<ul style="margin:2px 0 0 16px;padding:0">${x.items.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>` : ""}`;
+  const rows=c.cos.map((co,i)=>{ const r=m.rows[co.id]||{}, p=migMarkPaths(c, co, r);
+    return `<tr><td style="white-space:nowrap;vertical-align:top"><b>CO${i+1}</b><div style="font-size:11px;color:var(--muted)">PO${(r.po||[]).join(", PO")||"—"} · ${esc(r.lvl||"")}</div></td>
+      <td style="font-size:11.5px;vertical-align:top;min-width:200px">${cell(p.wp)}</td><td style="font-size:11.5px;vertical-align:top;min-width:180px">${cell(p.ea)}</td><td style="font-size:11.5px;vertical-align:top;min-width:200px">${cell(p.sdg)}</td></tr>`; }).join("");
+  return `<div class="no-print" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">${head}
+    <p class="hint" style="margin:6px 0">Worked out by OCM from the rules and the course's own data: the Version 2.2 record, each CO's proposed PO and level, and the assessments tagged to it, with the AI's suggestion added where it gave one. Nothing here changes a claim. It shows what would have to change in this offering's wording, teaching and assessment for WP, EA or an SDG to be marked.</p>
+    <div class="tbl-wrap"><table class="tbl" style="font-size:12.5px">
+      <thead><tr><th>CO</th><th>WP (complex problem)</th><th>EA (complex activity)</th><th>SDG</th></tr></thead>
+      <tbody>${rows}</tbody></table></div></div>`;
 }
 function migRewritePanel(c){
   const m=migOf(c); if(!m.proposalAt) return "";
@@ -7033,14 +7118,15 @@ function migRewritePanel(c){
       ? `<div style="color:var(--primary-dark)"><b>Rewritten</b> · closes ${esc(r.closes||"—")}</div><div style="color:var(--muted)">Assessed by: ${esc(r.assessedBy||"— not stated")}</div>
          <button class="btn secondary small" style="margin-top:4px" onclick="migRwUndo('${co.id}')">↺ Undo rewrite</button>`
       : r.rwDeclined? `<div style="color:var(--muted)"><b>Not rewritten:</b> ${esc(r.rwDeclined)}</div>` : "";
+    const planHtml = r.rwPlan? `<div style="color:#7a4b00;margin-top:4px"><b>To close it this offering</b> ${migGapHtml(r.rwPlan)}</div>` : "";
     return `<tr>
       <td style="white-space:nowrap;vertical-align:top"><b>CO${i+1}</b></td>
       <td style="font-size:11.5px;vertical-align:top;min-width:200px">${r.gap? `<div style="color:#7a4b00">${migGapHtml(r.gap)}</div>` : '<span style="color:#2e8b57">✓ no gap left</span>'}</td>
-      <td style="text-align:center;vertical-align:top">${migRwCanClose(r.gap)? `<input type="checkbox" ${rw.want?"checked":""} onchange="migRwSet('${co.id}','want',this.checked)" title="Include CO${i+1} in the rewrite prompt">` : (r.gap? '<span style="font-size:11px;color:var(--muted)">needs an assessment, not new wording</span>' : "")}</td>
-      <td style="vertical-align:top;min-width:240px">${migRwCanClose(r.gap)? `<textarea class="di" rows="2" style="width:100%;font-size:12px" placeholder="${esc(migRwNoteExample(r.gap))}" onchange="migRwSet('${co.id}','note',this.value)">${esc(rw.note||"")}</textarea>` : ""}</td>
-      <td style="font-size:11.5px;vertical-align:top;min-width:200px">${status}</td></tr>`; }).join("");
+      <td style="text-align:center;vertical-align:top">${r.gap? `<input type="checkbox" ${rw.want?"checked":""} onchange="migRwSet('${co.id}','want',this.checked)" title="${migRwCanClose(r.gap)? `Include CO${i+1} in the rewrite prompt` : `Include CO${i+1}: an [Evidence] gap is closed by an assessment, not by new wording, so the AI gives the steps to take in this offering instead`}">` : ""}</td>
+      <td style="vertical-align:top;min-width:240px">${r.gap? `<textarea class="di" rows="2" style="width:100%;font-size:12px" placeholder="${esc(migRwNoteExample(r.gap))}" onchange="migRwSet('${co.id}','note',this.value)">${esc(rw.note||"")}</textarea>` : ""}</td>
+      <td style="font-size:11.5px;vertical-align:top;min-width:200px">${status}${planHtml}</td></tr>`; }).join("");
   return `<div class="no-print" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">${head}
-    <p class="hint" style="margin:6px 0">The conversion proposed only what each CO's present wording supports. Here you can choose to have a CO <b>reworded so that it closes its gap</b> — which commits you to teach and assess the new claim this semester, so every rewrite says how it will be assessed. Nothing is rewritten unless you tick it. A note on <b>what the course actually does</b> for the CO keeps the AI from inventing; without one it may use only the enhancement the gap already suggests. A useful note says what students are given and what they have to produce — for example, <i>“students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters”</i>. Describe the task as you set it, details and all: the rewrite keeps the CO general and puts those details into how it will be assessed. A note such as <i>“covered in detail in class”</i> gives the AI nothing to work with. Each box shows an example suited to that CO's gap. A level changes only for a [Bloom] gap that your note supports.</p>
+    <p class="hint" style="margin:6px 0">The conversion proposed only what each CO's present wording supports. Here you can choose to have a CO <b>reworded so that it closes its gap</b> — which commits you to teach and assess the new claim this semester, so every rewrite says how it will be assessed. Nothing is rewritten unless you tick it. A note on <b>what the course actually does</b> for the CO keeps the AI from inventing; without one it may use only the enhancement the gap already suggests. A useful note says what students are given and what they have to produce — for example, <i>“students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters”</i>. Describe the task as you set it, details and all: the rewrite keeps the CO general and puts those details into how it will be assessed. A note such as <i>“covered in detail in class”</i> gives the AI nothing to work with. Each box shows an example suited to that CO's gap. A level changes only for a [Bloom] gap that your note supports. Where a CO cannot honestly be rewritten, or a gap stays open, the AI says what to change in this offering's teaching and assessment to close it.</p>
     ${migPlanStatusHtml(c)}
     <div class="tbl-wrap"><table class="tbl" style="font-size:12.5px">
       <thead><tr><th>CO</th><th>Gap</th><th>Rewrite</th><th>What the course actually does for this CO <span style="font-weight:400;color:var(--muted)">(optional)</span></th><th>Result</th></tr></thead>
@@ -7072,7 +7158,7 @@ function v22ConvertCard(c){
       <td style="text-align:center">${migAttrCell(r,"wp","WP")}</td>
       <td style="text-align:center">${migAttrCell(r,"ea","EA")}</td>
       <td style="text-align:center">${migAttrCell(r,"sdg","")}</td>
-      <td style="font-size:11.5px;line-height:1.45">${f.length? f.map(x=>`<div style="color:${sevCol[x.sev]}">${x.sev==="danger"?"⛔":x.sev==="warn"?"⚠":"ℹ"} ${x.text}</div>`).join("") : '<span style="color:#2e8b57">✓ no issues</span>'}${r.rewritten? `<div style="color:var(--primary-dark);margin-top:3px"><b>Rewritten</b> on your request · closes ${esc(r.closes||"—")} · assessed by: ${esc(r.assessedBy||"— not stated")}</div>`:""}${migBasisHtml(r)}${r.gap? `<div style="color:#7a4b00;margin-top:3px"><b>Gap</b> ${migGapHtml(r.gap)}</div>`:""}${r.reason? `<div style="color:var(--muted);margin-top:3px"><b>Reason</b> ${esc(r.reason)}</div>`:""}</td>
+      <td style="font-size:11.5px;line-height:1.45">${f.length? f.map(x=>`<div style="color:${sevCol[x.sev]}">${x.sev==="danger"?"⛔":x.sev==="warn"?"⚠":"ℹ"} ${x.text}</div>`).join("") : '<span style="color:#2e8b57">✓ no issues</span>'}${r.rewritten? `<div style="color:var(--primary-dark);margin-top:3px"><b>Rewritten</b> on your request · closes ${esc(r.closes||"—")} · assessed by: ${esc(r.assessedBy||"— not stated")}</div>`:""}${migBasisHtml(r)}${r.gap? `<div style="color:#7a4b00;margin-top:3px"><b>Gap</b> ${migGapHtml(r.gap)}</div>`:""}${r.rwPlan? `<div style="color:#7a4b00;margin-top:3px"><b>To close it this offering</b> ${migGapHtml(r.rwPlan)}</div>`:""}${r.reason? `<div style="color:var(--muted);margin-top:3px"><b>Reason</b> ${esc(r.reason)}</div>`:""}</td>
       <td class="no-print" style="white-space:nowrap"><button class="icon-btn" title="Edit this proposal" onclick="migEditToggle('${co.id}')">✎</button></td>
     </tr>
     ${editing? `<tr><td colspan="9" style="background:#f4faf8">
@@ -7120,6 +7206,7 @@ function v22ConvertCard(c){
     <div class="tbl-wrap"><table class="tbl" style="font-size:12.5px">
       <thead><tr><th>CO</th><th>Proposed statement</th><th>PO (indicators)</th><th>WK</th><th>WP</th><th>EA</th><th>SDG</th><th style="min-width:220px">Checks</th><th class="no-print"></th></tr></thead>
       <tbody>${rows}</tbody></table></div>
+    ${migMarkPanel(c)}
     ${migRewritePanel(c)}
   </div>`;
 }
