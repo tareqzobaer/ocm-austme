@@ -6095,15 +6095,11 @@ function renderV22Start(){
       <label class="fld">Course Teacher(s) <input class="di" value="${esc(m.inst)}" placeholder="e.g., Prof. Dr. Mazharul Islam" onchange="v22SetMeta('inst',this.value)"></label>
       <label class="fld" title="A 7 under Knowledge Profile is K7 in a Version 2.2 outline and WK7 in a Version 3 one; every cell is checked against this choice">This outline follows
         <select class="di" onchange="v22SetMeta('fw',this.value)"><option value="v2.2" ${!v3?"selected":""}>Version 2.2 — to convert</option><option value="v3" ${v3?"selected":""}>Version 3 — already approved</option></select></label>
-      <label class="fld" title="Applies to outcomes mapped to PO1–PO6. Changing it here sets the installation default, as with the indicator set.">Outcomes on the complex-problem POs (PO1–PO6)
-        <select class="di" onchange="instSet('defaults.minLvlCEP',this.value);renderV22Start()">
-          <option value="keep" ${cepLevelPolicy()!=="c3"?"selected":""}>Keep the level as written</option>
-          <option value="c3" ${cepLevelPolicy()==="c3"?"selected":""}>Require Apply (C3) or above</option>
-        </select></label>
+
       <label class="fld">Which PO Indicator set does your programme report against?
         <select class="di" onchange="v22SetMeta('piSet',this.value)">${Object.values(piSetsAll()).map(x=>`<option value="${esc(x.id)}" ${x.id===m.piSet?"selected":""}>${esc(x.name)} — ${piCount(x)} indicators</option>`).join("")}</select></label>
     </div>
-    <p style="font-size:11.5px;color:var(--muted);margin:2px 0 0;line-height:1.5">This is a <b>departmental decision, not a personal one</b> — ask your OBE coordinator if you are unsure. Your answer becomes this installation's default, so you will not be asked again. It governs the indicators offered in the conversion prompt and ticked on the new course. The level rule beside it is a departmental decision too: on <b>Require Apply (C3)</b> the conversion raises a C1 or C2 outcome mapped to PO1–PO6 where its content allows; on <b>Keep the level</b> it leaves the outcome as it is.</p>
+    <p style="font-size:11.5px;color:var(--muted);margin:2px 0 0;line-height:1.5">This is a <b>departmental decision, not a personal one</b> — ask your OBE coordinator if you are unsure. Your answer becomes this installation's default, so you will not be asked again. It governs the indicators offered in the conversion prompt and ticked on the new course. The conversion keeps every CO's recorded level; a CO whose level sits well below its PO's typical range is flagged for re-mapping instead.</p>
     <div class="btn-row" style="margin-top:10px">
       <button class="btn secondary small" onclick="downloadCOTemplate()">⬇ Download template (CSV)</button>
       <label class="btn secondary small" style="cursor:pointer">⬆ Import CO table (CSV)<input type="file" accept=".csv,text/csv" style="display:none" onchange="importCOTable(this)"></label>
@@ -6253,19 +6249,25 @@ function migClaimBasisLines(){
     "(I) Disciplinary inference: not in the wording, but standard for this course's disciplinary context. Allowed for WK only. NEVER infer a WP, EA or SDG.",
     "The line between (D) and (I): (D) covers what the named subject is by definition — a multi-stage cycle IS several interacting stages; (I) covers what a course on that subject usually teaches or assesses beyond the wording.",
     "(E) Proposed enhancement: would be needed for the complexity the CO's indicator calls for but is not in the CO as written. NEVER place an (E) attribute in the WK, WP, EA or SDG fields. Mention it only in the Gap field, as a possible enhancement.",
-    "PO indicators (PI) carry no tag; they follow rules 6, 6a and 6b."];
+    "PO indicators (PI) carry no tag; they follow rules 4g, 6, 6a and 6b."];
 }
 /* The conversion rules, by number. The rewrite prompt quotes the ones that judge a line's claims
-   (3, 4–4f, 6–6c, 7, 8) and replaces the ones about keeping the wording and the level (1, 2, 4g, 5). */
-function migRuleLines(raise){
+   (3, 4–4g, 6–6c, 7, 8) and replaces the ones about keeping the wording and the PO (1, 2, 5). */
+function migRuleLines(){
   return {
     r1:["1. PO correspondence: v2.2 PO1–PO5 → v3 PO1–PO5. v2.2 PO6 (The Engineer and Society) → v3 PO6. v2.2 PO7 (Environment and Sustainability) → v3 PO6, NOT v3 PO7 (which is Ethics). v2.2 PO8→PO7, PO9→PO8, PO10→PO9, PO11→PO10, PO12→PO11. v3 PO12 Entrepreneurship is new — propose it only if the CO plainly concerns turning ideas into a business. Read the v3 statement before confirming any PO; do not renumber mechanically."],
     r2:["2. Keep ONE PO per CO unless the current outline has more. Prefer the PO whose statement the CO most directly evidences."],
     r3:["3. Knowledge Profile: K1→WK1 … K8→WK8 positionally (tag R), then re-read WK1, WK2, WK5 and WK7 — their scope widened. Add a widened WK only if the CO explicitly teaches it. Do not add WK1 for engineering-science content, or WK2 merely because mathematics is used. WK5 is not exclusively a sustainability attribute: it is knowledge that supports engineering design and operations, including efficient resource use, environmental impacts, whole-life cost, re-use of resources and net zero carbon. Propose WK5 where the outcome names or plainly entails such knowledge, for example material efficiency, resource use, life-cycle or cost considerations in design or operation. Do not infer WK5 merely because the outcome involves design; design content in itself is WK3 or WK4. Propose WK7 only where the outcome names or plainly entails public safety, professional responsibility or the societal role of engineering. WK9 (ethics, inclusion, diversity) is NEW and cannot be inherited from any K — propose it only where the CO teaches it. WK added beyond the record may be tagged (D) or (I)."],
-    r4:["4. P1–P7 → WP1–WP7 and A1–A5 → EA1–EA5 positionally. BAETE Table 6.2: a complex engineering problem has \"WP1 and some or all of WP2 to WP7\" — so WP1 alone is NOT a complex problem: whenever you propose WP beyond an inherited record, propose WP1 together with at least one of WP2–WP7. Table 6.3 sets no gateway: an activity is complex with some or all of EA1–EA5, so a single EA is valid.",
-        "4a. Which COs call for them — read the INDICATOR, not just the PO. PO1–PO6 are written in terms of complex engineering problems (ACC-MAN-02 v3.0 §5.2), but a CO mapped to one of them need not solve one: most COs contribute only part of what their indicator describes (rule 6a). Expect WP only where the indicator you choose for the CO is about solving, analyzing, designing or investigating complex engineering problems AND the CO itself does that, at C3 or above. A CO that builds knowledge, or supplies a standard method, that such problems later use carries no WP, and that is not a gap. An indicator that does not mention complex engineering problems never calls for WP. Treat EA the same way: propose EA only where the CO's own wording names a complex engineering activity; a CO without one has no gap. PO7, PO8, PO10, PO11 and PO12 mention neither and normally carry no WP and no EA.",
-        "4b. PROPOSE WHAT THE WORDING SUPPORTS, NO MORE AND NO LESS. For a CO that rule 4a says should solve a complex problem, propose WP1 plus one further WP where the outcome's own words independently justify each (see 4c). Do not withhold because you cannot see the assessment. Do not add a second WP just to satisfy the Table 6.2 gateway. If no second WP is justified, write WP: — and record a [Wording] gap.",
-        "4c. MINIMUM JUSTIFICATION. The action verb alone NEVER determines a WP: designing, selecting or evaluating does not by itself establish any attribute, because a student can do all three by a standard textbook procedure. Each WP needs its own justification in the CO's wording:",
+    r4:["4. P1–P7 → WP1–WP7 and A1–A5 → EA1–EA5 positionally. BAETE Table 6.2: a complex engineering problem has \"WP1 and some or all of WP2 to WP7\" — so WP1 alone is NOT a complex problem: any WP set is WP1 together with at least one of WP2–WP7. Table 6.3 sets no gateway: an activity is complex with some or all of EA1–EA5, so a single EA is valid.",
+        "4a. STRICT WP RULES FOR THIS MIGRATION (AUST). Propose WP for a CO only when ALL FIVE conditions below hold; otherwise write WP: —. They apply to every CO, whatever its PO or indicator.",
+        " (i) No new WP during the migration. Where the Version 2.2 outline claimed no P for the CO, do not invent WP: write WP: — and, at most, name the CO as a WP candidate in an [Evidence] gap for the teacher to decide. Never add a WP number the outline did not claim.",
+        " (ii) Bloom floor C4. Never propose WP for a C1, C2 or C3 outcome (explain, apply, determine): standard textbook derivations and formula applications, even multi-step ones, do not meet BAETE's threshold for complex engineering problems.",
+        " (iii) An open-ended assessment must already exist. The course plan must show a design project, open-ended assignment, case study or lab investigation that assesses this CO; timed quizzes, class tests and a standard final exam alone do not count. Where no course plan is given, this condition cannot be met.",
+        " (iv) No conditional WP. Where the evidence in (iii) is absent, do not propose WP that would hold once an assessment is added: write WP: — and say in an [Evidence] gap what assessment item would have to be added before WP can be claimed in a future offering.",
+        " (v) Strict cap. A CO that qualifies carries WP1 plus at most one or two directly evidenced attributes from WP2–WP7, three in all; trim a broader recorded claim (for example P1–P7) to that. The Reason gives a one-line justification naming the exact conflicting requirement, or the unfamiliar or non-obvious element, in the syllabus.",
+        " EA is not changed by these rules: propose EA only where the CO's own wording names a complex engineering activity. PO7, PO8, PO10, PO11 and PO12 normally carry neither WP nor EA.",
+        "4b. WHICH WP. Among the recorded P that rule 4a lets a CO keep, keep only those that both the CO's wording and its open-ended assessment bear out, judged by rule 4c. Do not keep a second WP just to satisfy the Table 6.2 gateway: where only WP1 is borne out, the CO carries no WP, and the dropped claims go in a [Record-conflict] gap.",
+        "4c. MINIMUM JUSTIFICATION. The action verb alone NEVER determines a WP: designing, selecting or evaluating does not by itself establish any attribute, because a student can do all three by a standard textbook procedure. Each WP kept needs its own justification in the CO's wording and its assessment:",
         " WP1: the wording indicates or plainly entails BOTH in-depth engineering knowledge (WK3–WK6 or WK8) AND a fundamentals-based, first-principles analytical approach. Specialist subject matter alone does not establish WP1.",
         " WP2: wording names wide-ranging or genuinely conflicting requirements (technical against non-technical, or competing constraints).",
         " WP3: wording implies no obvious solution and demands creative analytical or modeling judgment. WP3 is generally associated with higher-order cognitive performance, but Bloom level alone neither establishes nor excludes it; the nature of the problem and the intended student performance must justify it. Say in the Reason why it is justified.",
@@ -6273,33 +6275,32 @@ function migRuleLines(raise){
         " WP5: wording names work beyond established codes or standards.",
         " WP6: wording names diverse stakeholders or multidisciplinary collaboration.",
         " WP7: wording names several interacting components or sub-systems needing a systems approach; a single element (one lamina, one beam, one pump) is not a system.",
-        " Running a standard method, textbook model or standard tool is not by itself WP3, WP4 or WP7. Propose at most two WP per CO unless the wording names three distinct features."],
-    r4d:["4d. Attributes already claimed in the Version 2.2 outline are APPROVED RECORD. Map them positionally, tag them (R) and state the mapping as a fact; do not hedge them and do not add attributes beyond the record unless the wording makes the addition unmistakable. CONFLICT RESOLUTION: where an inherited attribute conflicts with a Version 3 rule or with the recorded Bloom level (for example a WP on a C1/C2 CO, WP1 alone, WP7 on a single-element outcome, or a WK9 inherited from a K), keep it as (R) for traceability, do NOT silently remove, supplement or validate it, add no further WP to it, and flag it in the Gap field with type Record-conflict. An inherited record is not automatically a valid Version 3 claim; the teacher resolves the conflict."],
+        " Running a standard method, textbook model or standard tool is not by itself WP3, WP4 or WP7."],
+    r4d:["4d. Attributes claimed in the Version 2.2 outline are the RECORD. Map K and A positionally and tag them (R), and do not add attributes beyond the record unless the wording makes the addition unmistakable. Map P to WP positionally, but keep a recorded P only as rules 4a and 4b allow, tagged (R). Where they drop or trim a recorded P claim — below C4, without an open-ended assessment, or beyond the cap — record it in the Gap with type Record-conflict, naming the dropped claims and the reason, so the teacher can confirm it. Any other conflict between an inherited attribute and Version 3 (for example WK9 inherited from a K) is flagged the same way; never patch an inherited attribute silently."],
     r4e:["4e. The Knowledge Profile attributes cited in each PO statement, as guidance rather than a rule: PO1 and PO2 cite WK1–WK4; PO3 cites WK5; PO4 cites WK8; PO5 cites WK2 and WK6; PO6 cites WK1, WK5 and WK7; PO7 and PO8 cite WK9; PO11 cites WK8; PO9, PO10 and PO12 cite none. If your proposed WK set shares nothing with the cited set for that PO, check the mapping."],
-    r4f:["4f. DEPARTMENTAL CONVENTION: APPLY (C3) IS THE FLOOR FOR A NEW COMPLEX-PROBLEM CLAIM. This is a conservative mapping convention, not a BAETE definition. You must not propose any WP for a CO at C1 or C2. (Inherited (R) records are handled by rule 4d.) This does not apply to EA: a complex engineering ACTIVITY can be comprehended without the outcome solving a complex problem, which is why indicator 9a sits at comprehension level."],
-    r4g:[raise
-      ? "4g. DEPARTMENTAL POLICY — RAISE THE LEVEL. This program has decided that an outcome mapped to PO1–PO6 sits at Apply (C3) or above. Where a CO mapped to one of those POs stands at C1 or C2 and its existing subject matter can honestly be taught and assessed at C3, raise it to C3, rewrite the statement with an observable C3 verb that keeps that subject matter, and begin the Reason with the words \"Level raised under departmental policy\", naming the old level. Raising the level does not by itself justify any WP: propose WP only as rules 4a, 4b and 4c allow. Do not invent new subject matter to justify the level: where the content cannot honestly be taught and assessed at C3, keep the level and propose no WP, and record a [PO-alignment] gap, naming the PO you would use, only if the CO serves none of its PO's indicators. An outcome raised on paper and examined at C2 is a Criterion 2 weakness, which is worse than an honest C2."
-      : "4g. Where a CO stands at C1 or C2, DO NOT raise the level — that changes what will be taught and assessed. Keep the level and propose no WP. Such a CO builds knowledge for its indicator; that is its proper role, not a gap, so write Gap: — unless another gap applies."],
-    r5:[`5. Wording: keep the teacher's statement unless its opening is not an observable action verb. Rewrite an opening of know / understand / comprehend / learn / appreciate / be familiar with / be aware of / grasp / realize, or a noun opening (for example "Design and analysis of …"), into an observable verb at the SAME Bloom level, changing as little as possible. Never raise or lower the level${raise? " except as rule 4g directs" : ""}, and never swap a verb in a way that changes the intended learning. Where a noun-based or compound statement cannot be rewritten into one observable verb at the recorded level without changing its intended learning, preserve the original statement and recorded level and treat it under rule 5a.`,
-        `5a. Level check — judge the whole CO, not its first verb. Before rewriting, read the full CO and identify the highest cognitive process a student must demonstrate to satisfy every required part, using the cognitive levels (C1–C6) in the knowledge base. Compare that demand with the recorded level. For a clear mismatch, report both levels and the student action that supports your judgment. If the wording allows materially different levels, flag [Bloom] as unclear and state what expected work would resolve it. Report either case in a [Bloom] gap and keep the recorded level${raise? " (except as rule 4g directs)" : ""}. A verb alone does not settle the level: "evaluate the bending stress in a beam" that asks only for a calculation is C3, and "describe" a pump selection that students must make and justify is C5.`],
+    r4f:["4f. ANALYZE (C4) IS THE FLOOR FOR ANY WP, as rule 4a(ii) says: no WP for a C1, C2 or C3 outcome, recorded or new. This does not apply to EA: a complex engineering ACTIVITY can be comprehended without the outcome solving a complex problem, which is why indicator 9a sits at comprehension level."],
+    r4g:["4g. LEVEL AND PO FIT — an AUST practice heuristic, not a BAETE rule. Keep the recorded level: never raise or lower it to suit a PO. Compare it with the typical level range for the proposed PO: PO1 C2–C3 · PO2 C3–C4 · PO3 C5–C6 · PO4 C4–C6 · PO5 C3–C5 (or P) · PO6 C4–C5 · PO7 A2–A4 · PO8 A or P · PO9 A or P, or C3 · PO10 C3–C4 · PO11 A2–A3, or C4 · PO12 C2–C3, or A. A cognitive CO two or more levels below the bottom of its PO's range — for example C2 on PO6 — is a weak correlation, against Criterion 3(v): \"the correlation between COs and POs must be appropriate\". Do not keep such a CO on that PO by giving it the PO's indicator: write PI: — for that PO and record a [PO-alignment] gap naming the PO where the CO fits, with the indicator it would carry there — or a [Bloom] gap where the work the CO asks for is really higher than its recorded level. One level below the range is acceptable."],
+    r5:[`5. Wording: keep the teacher's statement unless its opening is not an observable action verb. Rewrite an opening of know / understand / comprehend / learn / appreciate / be familiar with / be aware of / grasp / realize, or a noun opening (for example "Design and analysis of …"), into an observable verb at the SAME Bloom level, changing as little as possible. Never raise or lower the level, and never swap a verb in a way that changes the intended learning. Where a noun-based or compound statement cannot be rewritten into one observable verb at the recorded level without changing its intended learning, preserve the original statement and recorded level and treat it under rule 5a.`,
+        `5a. Level check — judge the whole CO, not its first verb. Before rewriting, read the full CO and identify the highest cognitive process a student must demonstrate to satisfy every required part, using the cognitive levels (C1–C6) in the knowledge base. Compare that demand with the recorded level. For a clear mismatch, report both levels and the student action that supports your judgment. If the wording allows materially different levels, flag [Bloom] as unclear and state what expected work would resolve it. Report either case in a [Bloom] gap and keep the recorded level. A verb alone does not settle the level: "evaluate the bending stress in a beam" that asks only for a calculation is C3, and "describe" a pump selection that students must make and justify is C5.`],
     r6:["6. PO Indicators: EVERY proposed PO must carry at least one indicator — one, or at most two — chosen from that PO's own indicators above and given by label (e.g. 6a). Choose the indicator the CO contributes to MOST, even if the contribution is partial.",
-        "6a. Do NOT require the indicator's verb level to match the CO's Bloom level. An indicator states what the PROGRAM expects of a graduate; one course contributes only a part of it. A comprehension-level CO contributes by building the knowledge the indicator's analysis rests on — propose the indicator and say that in the Reason, without claiming the CO teaches the analysis itself.",
+        "6a. An indicator states what the PROGRAM expects of a graduate, and one course contributes only a part of it, so the indicator's verb need not match the CO's level exactly. The limit is rule 4g: a CO whose level fits its PO's range may carry an indicator it partly serves — say in the Reason what part it contributes — but a CO two or more levels below its PO's range does not carry that PO's indicator on the strength of building knowledge for it.",
         "6b. Write — for PI only if you conclude that NONE of that PO's indicators is served by this CO at all. That means the PO mapping itself is unsupported. Say so plainly in the Gap field (type PO-alignment) and name the PO you think the CO really serves, with the indicator it would carry there.",
         "6c. After choosing an indicator, compare its cited WKs with your WK set. Where your set omits a WK cited by the indicator, say so in the Reason and give the reason for the omission."],
     r7:["7. SDGs: only where the proposed PO is 2, 3 or 6, at most three goals, only goals the CO's own wording directly names or plainly entails (tag D), and only goals this course can plausibly teach AND assess. Otherwise —. An SDG never substitutes for a WK/WP/EA attribute.",
         "7a. A CO on PO2, PO3 or PO6 whose wording names no goal: leave the SDG field —, but where the CO's subject leads naturally to a goal that this course could reasonably add to its teaching and assessment (for example through energy use, emissions, material efficiency, recycling, health and safety, or water), record an [SDG] gap that names the goal by number and says what the CO would need to include to reach it. The course plan, where one is given, does not decide whether this gap exists: a plan with no sustainability topic is the usual case, and it is exactly what the gap records. Do not force a goal onto a CO whose subject has no natural route to one; then there is no [SDG] gap."],
-    r8:["8. Departmental instructions (ME program, 31 Aug 2026): all courses move to Version 3; CO–PO mappings are revised by each teacher and approved by the committee; SDG evidence must appear in teaching and assessment; WK5, WK7 and WK9 need special attention. The minutes also require that WP and EA claims rest on actual teaching and assessment evidence — that instruction is addressed to the TEACHER across the coming semester, not to you now. A claim you propose obliges the teacher to design assessment that evidences it, which is a reason to propose only what the wording supports, not a reason to ask for evidence."]
+    r8:["8. Departmental instructions (ME program, 31 Aug 2026): all courses move to Version 3; CO–PO mappings are revised by each teacher and approved by the committee; SDG evidence must appear in teaching and assessment; WK5, WK7 and WK9 need special attention. The minutes also require that WP and EA claims rest on actual teaching and assessment evidence. For WP that evidence must already exist, as rule 4a says. For WK, indicators and SDGs, propose what the wording supports: the teacher designs the assessment that evidences them during the semester."]
   };
 }
 function migGapLines(){
   return [
     "ALIGNMENT GAP: Write Gap: — when there is no gap. Otherwise begin the Gap field with one type label, then one sentence:",
-    " [Wording] the CO is meant to solve the complex problem its indicator describes (rule 4a), but its wording is too thin to support the WP, though the course may well teach it.",
+    " [Wording] the wording does not show what its PO or indicator is about, though the course may well teach it — for example a design CO that names none of the considerations its indicator lists.",
     " [Bloom] the demand of the CO as a whole clearly differs from the recorded level — state both levels and the student action — or the wording allows materially different levels — say it is unclear and what expected work would settle it (rule 5a).",
-    " [PO-alignment] the CO serves none of its PO's indicators.",
+    " [PO-alignment] the CO serves none of its PO's indicators, or its level sits two or more levels below its PO's typical range (rule 4g); name the PO where it fits, with the indicator it would carry there.",
     " [SDG] the CO is on PO2, PO3 or PO6 and its subject leads naturally to a Sustainable Development Goal, but its wording names none (rule 7a).",
-    " [Record-conflict] an inherited v2.2 attribute conflicts with Version 3 rules or the recorded level (rule 4d).",
-    "Join two labels with + if both apply, each in its own brackets, for example [Bloom] + [SDG]. Give ONE possible enhancement (a task, a change of scope or emphasis, or a way to settle a conflict) for the teacher to consider. Where the gap includes [SDG], the enhancement names the goal by number; one enhancement may serve two labels, for example a design task whose competing requirements include emissions. The enhancement is a suggestion only: never apply it to the line, never raise the level, never add its attributes to any field. A CO with nothing to flag — including a C1 or C2 CO that builds knowledge for its indicator — has Gap: —."];
+    " [Evidence] the CO may qualify for WP, but the Version 2.2 outline claimed no P for it, or the course has no open-ended assessment of it yet (rule 4a); name the assessment that would have to be added before WP can be claimed in a future offering.",
+    " [Record-conflict] a Version 2.2 claim was dropped or trimmed under rules 4a and 4b, or an inherited attribute conflicts with Version 3 (rule 4d); name the claims and the reason.",
+    "Join two labels with + if both apply, each in its own brackets, for example [Bloom] + [SDG]. Give ONE possible enhancement (a task, a change of scope or emphasis, or a way to settle a conflict) for the teacher to consider. Where the gap includes [SDG], the enhancement names the goal by number; one enhancement may serve two labels, for example a design task whose competing requirements include emissions. The enhancement is a suggestion only: never apply it to the line, never raise the level, never add its attributes to any field. A CO with nothing to flag — including a CO that builds knowledge or applies a standard method for its indicator at a level that fits its PO — has Gap: —."];
 }
 /* Example labels are taken from the set actually loaded — a hard-coded "6f" is wrong for a set
    whose PO6 stops at 6c, and an example citing a label the model has just been told does not
@@ -6315,18 +6316,18 @@ function migExPIs(c){
   return { p1b:ex(1,1), p1c:ex(1,2), p2c:ex(2,2), p3a:ex(3,0), p3c:ex(3,2), p5a:ex(5,0), p6b:ex(6,1),
            p3d: pi3.length? piLabel(3, k3>=0? k3 : 0) : "—", p3w: kw5>=0? piLabel(3,kw5) : "" };
 }
-/* The conversion's example lines, shared with the rewrite prompt, which shows CO11 and CO14 as its inputs. */
+/* The conversion's example lines, shared with the rewrite prompt, which shows CO10 and CO15 as its inputs. */
 function migExampleLines(c){
   const { p1b, p1c, p2c, p3d, p3w, p5a, p6b } = migExPIs(c);
   return {
-    co9: `CO9 | Analyze, using thermodynamic first principles, the life-cycle environmental and economic impacts of a proposed power plant | PO: 6 | Level: C4 | WK: 5 (D) | WP: 1 (D), 2 (D) | EA: — | PI: ${p6b} | SDG: — | Gap: [SDG] a life-cycle analysis of a power plant leads naturally to clean-energy and climate goals, but the wording names neither; a possible enhancement is to assess the plant against an emissions or net-zero target, which would bring in SDG 7 and SDG 13 | Reason: v2.2 PO7 becomes v3 PO6; WK5 is named by the life-cycle and economic wording; WP1 because the wording names a first-principles thermodynamic analysis resting on in-depth engineering knowledge, and WP2 because environmental and economic impacts are weighed together; ${p6b} matches the life-cycle environmental analysis and its WK5 is carried; no SDG is claimed because the wording names no particular goal.`,
-    co10:`CO10 | Analyze the steady-state performance of a two-stage vapor-compression refrigeration system with an intercooler | PO: 2 | Level: C4 | WK: 3 (D) | WP: 1 (D), 7 (D) | EA: — | PI: ${p2c} | SDG: — | Gap: [SDG] a refrigeration system leads naturally to energy-efficiency and climate goals, but the wording names neither; a possible enhancement is to compare the cycle's energy use and its refrigerant's global-warming impact, which would bring in SDG 7 and SDG 13 | Reason: PO2 and C4 are retained; WK3 because cycle analysis rests on thermodynamic fundamentals; WP1 because analyzing a cycle's steady-state performance plainly entails first-principles mass and energy balances resting on in-depth engineering knowledge, and WP7 because "two-stage … with an intercooler" names interacting components whose states are coupled through the intercooler, so the cycle must be analyzed as a system — the named content entails both, so they are tagged (D) rather than inferred, whereas a single-stage cycle analyzed by the textbook procedure names no interacting sub-systems and would justify no second WP on the same verb; ${p2c} matches first-principles analysis and its WK3 is carried, while the WK1 and WK2 it also cites are omitted because the cycle analysis is engineering science rather than natural science and its mathematics is routine, and WK4 because the wording names no specialist practice-area knowledge.`,
-    co11:`CO11 | Explain the working principles of the proven renewable energy systems | PO: 6 | Level: C2 | WK: 4 (I) | WP: — | EA: — | PI: ${p6b} | SDG: 7 (D) | Gap: — | Reason: v2.2 PO7 becomes v3 PO6 and "comprehend" is replaced by the observable C2 verb "explain"; ${p6b} is proposed because the technical understanding built here is what a later life-cycle impact evaluation rests on, not because this CO performs that evaluation, so no WP is expected and there is no gap; WK5 cited by ${p6b} is omitted because the wording names no resource-use or environmental-impact content; SDG 7 is entailed by "renewable energy".`,
+    co9: `CO9 | Analyze, using thermodynamic first principles, the life-cycle environmental and economic impacts of a proposed power plant | PO: 6 | Level: C4 | WK: 5 (D) | WP: 1 (R), 2 (R) | EA: — | PI: ${p6b} | SDG: — | Gap: [SDG] a life-cycle analysis of a power plant leads naturally to clean-energy and climate goals, but the wording names neither; a possible enhancement is to assess the plant against an emissions or net-zero target in the existing case-study assignment, which would bring in SDG 7 and SDG 13 | Reason: v2.2 PO7 becomes v3 PO6; WK5 is named by the life-cycle and economic wording; the Version 2.2 outline claimed P1 and P2, the CO is at C4 and the course's case-study assignment assesses it, so both are kept: WP1 because the analysis rests on first-principles thermodynamics, and WP2 because the plant's environmental impacts are weighed against its cost; ${p6b} matches the life-cycle environmental analysis and its WK5 is carried; no SDG is claimed because the wording names no particular goal.`,
+    co10:`CO10 | Analyze the steady-state performance of a two-stage vapor-compression refrigeration system with an intercooler | PO: 2 | Level: C4 | WK: 3 (D) | WP: — | EA: — | PI: ${p2c} | SDG: — | Gap: [Evidence] + [SDG] the Version 2.2 outline claimed no P for this CO and it is assessed only by quizzes and the final exam, so no WP is claimed, although the coupled two-stage system makes it a WP candidate; the cycle also leads naturally to energy-efficiency and climate goals, but the wording names neither; a possible enhancement is an open-ended assignment comparing the cycle's energy use with and without the intercooler, which would bring in SDG 7 now and could support WP1 and WP7 in a future offering | Reason: PO2 and C4 are retained; WK3 because cycle analysis rests on thermodynamic fundamentals; no WP because the outline claimed none and no open-ended assessment exists; ${p2c} matches first-principles analysis and its WK3 is carried, while the WK1 and WK2 it also cites are omitted because the cycle analysis is engineering science rather than natural science and its mathematics is routine, and WK4 because the wording names no specialist practice-area knowledge.`,
+    co11:`CO11 | Explain the working principles of the proven renewable energy systems | PO: 6 | Level: C2 | WK: 4 (I) | WP: — | EA: — | PI: — | SDG: 7 (D) | Gap: [PO-alignment] C2 sits two levels below PO6's typical range (C4–C5), so the link to PO6 is weak; the CO fits PO1 Engineering Knowledge, where it would carry ${p1c}, and a possible change is to map it there | Reason: v2.2 PO7 becomes v3 PO6 and "comprehend" is replaced by the observable C2 verb "explain"; no PO6 indicator is proposed because explaining working principles does not reach the analysis and evaluation of impacts that PO6 expects; SDG 7 is entailed by "renewable energy".`,
     co12:`CO12 | List the standard safety codes applicable to pressure vessels | PO: 6 | Level: C1 | WK: 7 (D) | WP: — | EA: — | PI: — | SDG: — | Gap: [PO-alignment] no PO6 indicator is served, because every PO6 indicator requires analyzing or evaluating impacts and this CO does none of that; the CO appears to serve PO1 Engineering Knowledge, where it would carry ${p1c}, and a possible change is to map it there | Reason: PO6 and C1 are kept as the teacher's mapping, WK7 is named by the safety-code content, and no WP is proposed at recall level; no [SDG] gap is recorded because the CO appears to belong to PO1, where goals are not claimed.`,
-    co13:`CO13 | Select and apply a thermodynamic modeling tool to evaluate, from first principles, heat-recovery configurations for an existing plant under conflicting cost, emissions and space constraints | PO: 5 | Level: C5 | WK: 6 (R), 2 (I) | WP: 1 (D), 2 (D) | EA: — | PI: ${p5a} | SDG: — | Gap: — | Reason: PO5 and C5 are retained; WK6 carries over K6 from the Version 2.2 outline, and WK2 is inferred because the modeling tool rests on numerical methods; WP1 because the wording names a first-principles evaluation resting on in-depth engineering knowledge, and WP2 because cost, emissions and space pull against one another; ${p5a} matches the selection and use of a modeling tool and its WK2 and WK6 are both carried.`,
-    co14:`CO14 | Apply the beam bending equations to compute stresses in a stepped shaft | PO: 1 | Level: C3 | WK: 3 (D) | WP: — | EA: — | PI: ${p1b} | SDG: — | Gap: [Wording] ${p1b} is about solving complex problems with engineering fundamentals and this CO applies them, but the wording names no conflicting requirements, novelty or interacting sub-systems, so no second WP is justified; a possible enhancement is a shaft-design task with competing strength, weight and cost requirements, which would support WP1 and WP2 if adopted | Reason: PO1 and C3 are retained; WK3 because the outcome applies engineering fundamentals; ${p1b} matches the use of fundamentals and its WK3 is carried.`,
-    co15:`CO15 | Describe the stages of the composite curing cycle | PO: 1 | Level: C2 | WK: 4 (D) | WP: 1 (R), 7 (R) | EA: — | PI: ${p1c} | SDG: — | Gap: [Record-conflict] v2.2 claims P1 and P7 on a C2 outcome that describes a single process, where no complex-problem claim is supported; the claims are carried unchanged so the teacher can confirm or drop them | Reason: "describe" is kept at C2; P1 and P7 are carried over from the Version 2.2 outline as WP1 and WP7; WK4 is named by the curing content; ${p1c} is proposed because this CO builds the specialist knowledge later solution development rests on.`,
-    co16:`CO16 | Design and analysis of a helical compression spring | PO: 3 | Level: C5 | WK: 4 (D) | WP: — | EA: — | PI: ${p3d} | SDG: — | Gap: [Bloom] unclear — "design and analysis" could mean producing a spring design (C6) or judging a given one (C5); a task that states whether students produce or appraise the design would settle it | Reason: the original statement and C5 are kept because the noun phrase cannot become one verb without choosing between producing and judging a design; WK4 is named by the machine-element design content; ${p3d} matches designing a component to stated requirements, and since ${p3d} does not ask for a complex problem and a single spring sized by the textbook procedure is not one, no WP is expected; no [SDG] gap is recorded because sizing a single spring leads naturally to no particular goal${p3w? `; WK5 cited by ${p3w} is not an issue because ${p3w} is not proposed` : ""}.`
+    co13:`CO13 | Select and apply a thermodynamic modeling tool to evaluate, from first principles, heat-recovery configurations for an existing plant under conflicting cost, emissions and space constraints | PO: 5 | Level: C5 | WK: 6 (R), 2 (I) | WP: 1 (R), 2 (R) | EA: — | PI: ${p5a} | SDG: — | Gap: [Record-conflict] the Version 2.2 outline claimed P1–P7, but only WP1 and WP2 are borne out by the wording and the course's design project, so P3–P7 are dropped for the teacher to confirm | Reason: PO5 and C5 are retained; WK6 carries over K6, and WK2 is inferred because the modeling tool rests on numerical methods; the outline claimed P, the CO is at C5 and the design project assesses it, so WP1 is kept because the evaluation rests on first-principles thermodynamics, and WP2 because cost, emissions and space pull against one another; ${p5a} matches the selection and use of a modeling tool and its WK2 and WK6 are both carried.`,
+    co14:`CO14 | Apply the beam bending equations to compute stresses in a stepped shaft | PO: 1 | Level: C3 | WK: 3 (D) | WP: — | EA: — | PI: ${p1b} | SDG: — | Gap: — | Reason: PO1 and C3 are retained; WK3 because the outcome applies engineering fundamentals; no WP because a C3 outcome that applies standard equations is not a complex problem, however many steps it takes, and that is no gap; ${p1b} matches the use of fundamentals and its WK3 is carried.`,
+    co15:`CO15 | Describe the stages of the composite curing cycle | PO: 1 | Level: C2 | WK: 4 (D) | WP: — | EA: — | PI: ${p1c} | SDG: — | Gap: [Record-conflict] the Version 2.2 outline claimed P1 and P7, but no WP is allowed below C4 and the CO describes a single process, so both are dropped for the teacher to confirm | Reason: "describe" is kept at C2; the recorded P1 and P7 are dropped because a C2 outcome carries no WP; WK4 is named by the curing content; ${p1c} is proposed because this CO builds the specialist knowledge later solution development rests on.`,
+    co16:`CO16 | Design and analysis of a helical compression spring | PO: 3 | Level: C5 | WK: 4 (D) | WP: — | EA: — | PI: ${p3d} | SDG: — | Gap: [Bloom] unclear — "design and analysis" could mean producing a spring design (C6) or judging a given one (C5); a task that states whether students produce or appraise the design would settle it | Reason: the original statement and C5 are kept because the noun phrase cannot become one verb without choosing between producing and judging a design; WK4 is named by the machine-element design content; ${p3d} matches designing a component to stated requirements; no WP because the Version 2.2 outline claimed no P, and a single spring sized by the textbook procedure would not be a WP candidate either; no [SDG] gap is recorded because sizing a single spring leads naturally to no particular goal${p3w? `; WK5 cited by ${p3w} is not an issue because ${p3w} is not proposed` : ""}.`
   };
 }
 /* The course plan both prompts may include: the topics of the Course Specifications (4.1) with their
@@ -6344,45 +6345,54 @@ function migPlanFacts(c){
     hrs:one(t&&t.planned), cos:((t&&t.cos)||[]).map(coNo).filter(Boolean) })).filter(t=>t.name);
   const weeks=(o.weeks||[]).map((w,i)=>({ n:i+1, t:one(w&&w.t), m:one(w&&w.m) })).filter(w=>w.t||w.m);
   const methods=(o.methods||[]).map(x=>({ name:one(x&&x.name), pct:one(x&&x.pct).replace(/\s*%$/,"") })).filter(x=>x.name);
-  return { topics, weeks, methods };
+  /* The course's assessments and the COs their questions measure: the evidence the strict WP rules need. */
+  const assess=((c&&c.assessments)||[]).filter(x=>x && x.type!=="Class Performance" && x.type!=="Attendance")
+    .map(x=>({ name:one(x.name)||one(x.type)||"Assessment", type:one(x.type),
+      cos:[...new Set((x.items||[]).map(q=>coNo(q&&q.coId)).filter(Boolean))].sort((p,q)=>+p.slice(2)-+q.slice(2)) }))
+    .filter(x=>x.cos.length);
+  return { topics, weeks, methods, assess };
 }
 function migPlanLines(c, use){
-  const { topics, weeks, methods }=migPlanFacts(c);
-  if(!topics.length && !weeks.length && !methods.length) return [];
-  const L=["THE COURSE PLAN — what the course teaches and how it assesses, from the course specifications and the course outline. Where a topic names its related COs, use that link; match the weeks, and any topic without a link, by subject. "+use];
+  const { topics, weeks, methods, assess }=migPlanFacts(c);
+  if(!topics.length && !weeks.length && !methods.length && !assess.length) return [];
+  const L=["THE COURSE PLAN — what the course teaches and how it assesses, from the course specifications, the course outline and the course's assessments. Where a topic names its related COs, use that link; match the weeks, and any topic without a link, by subject. "+use];
   if(topics.length){ L.push("Topics and planned contact hours:");
     topics.forEach(t=>L.push(`- ${t.name}${t.hrs? " — "+t.hrs+" hours" : ""}${t.cos.length? " — related COs: "+t.cos.join(", ") : ""}`)); }
   if(weeks.length){ L.push("Week-wise distribution of contents and assessment methods:");
     weeks.forEach(w=>L.push(`Week ${w.n}: ${w.t||"—"}${w.m? " — assessed by: "+w.m : ""}`)); }
   if(methods.length) L.push("Assessment methods and their weights: "+methods.map(x=>x.name+(x.pct? " "+x.pct+"%" : "")).join("; ")+".");
+  if(assess.length){ L.push("Assessments and the COs their questions measure:");
+    assess.forEach(x=>L.push(`- ${x.name}${x.type && x.type!==x.name? " ("+x.type+")" : ""}: ${x.cos.join(", ")}`)); }
   return L;
 }
-const MIG_PLAN_USE_CONVERT = "Use it only to keep each Gap's possible enhancement realistic: build the enhancement on a topic or assessment the course plan already has where one fits, and where none fits, say that the course would need to add it. The course plan is not part of any CO's wording: never claim a WP, EA, SDG or indicator because of it, and never change a statement or a level because of it. It never removes a gap either: where the plan has no topic for what a gap needs — most often an SDG — still record the gap, and build its enhancement on the nearest topic the course does teach, for example comparing design options by material use or energy where the course already sets a design task.";
-const MIG_PLAN_USE_REWRITE = "Like the teacher's note, it shows what the course actually covers. A rewrite may draw on the topics and assessments that belong to a CO — those linked to it, or else those that match its subject — also where the teacher gave no note, but for what the CO covers, not for its wording: the statement stays at the level of the topic and never lists the plan's sub-topics; where the note and the course plan differ, follow the note. Keep each rewrite teachable in the planned hours of its topics. In the Assessment field, name an assessment the course plan already lists, where one fits.";
+const MIG_PLAN_USE_CONVERT = "It serves two purposes. First, it is the evidence the strict WP rules need: whether the course already has an open-ended assessment of a CO (rule 4a) — necessary for WP, never enough on its own. Second, it keeps each Gap's possible enhancement realistic: build the enhancement on a topic or assessment the course plan already has where one fits, and where none fits, say that the course would need to add it. Beyond the WP check the course plan is not part of any CO's wording: never claim an EA, SDG or indicator because of it, and never change a statement or a level because of it. It never removes a gap either: where the plan has no topic for what a gap needs — most often an SDG — still record the gap, and build its enhancement on the nearest topic the course does teach, for example comparing design options by material use or energy where the course already sets a design task.";
+const MIG_PLAN_USE_REWRITE = "Like the teacher's note, it shows what the course actually covers. A rewrite may draw on the topics and assessments that belong to a CO — those linked to it, or else those that match its subject — also where the teacher gave no note, but for what the CO covers, not for its wording: the statement stays at the level of the topic and never lists the plan's sub-topics; where the note and the course plan differ, follow the note. Keep each rewrite teachable in the planned hours of its topics. In the Assessment field, name an assessment the course plan already lists, where one fits. For WP the course plan is the evidence rule 4a requires, exactly as in the conversion.";
 /* Under step 1 of the conversion and in the rewrite panel: what the prompt takes from the course plan. */
 function migPlanStatusHtml(c){
-  const { topics, weeks, methods }=migPlanFacts(c);
+  const { topics, weeks, methods, assess }=migPlanFacts(c);
   const doc=(k,t)=>`<a href="#" onclick="showDoc('${k}');showTab('docs');return false">${t}</a>`;
   const tagged=topics.filter(t=>t.cos.length).length, parts=[];
   if(topics.length) parts.push(`the topics and planned hours of the ${doc("spec","Course Specifications")} (4.1: ${topics.length} topic${topics.length===1?"":"s"}${tagged? ", "+tagged+" linked to COs" : ""})`);
   if(weeks.length) parts.push(`the week-wise plan of the ${doc("outline","Course Outline")} (§16: ${weeks.length} of 14 weeks)`);
   if(methods.length) parts.push("the assessment methods (§15)");
+  if(assess.length) parts.push(`the ${assess.length} assessment${assess.length===1?"":"s"} whose questions are tagged to COs (<a href="#" onclick="showTab('assess');return false">Assessments Section</a>)`);
+  const wpNote = assess.length? "" : " No assessment questions are tagged to COs yet, so neither the AI nor OCM can tell which COs an open-ended assessment measures; under the strict WP rules, tag them before relying on any WP claim.";
   const list=parts.length>1? parts.slice(0,-1).join(", ")+" and "+parts[parts.length-1] : parts[0];
   const body = parts.length
     ? `The prompt includes ${list}, so that the AI's suggestions stay with what the course teaches.`
       + (topics.length && !tagged? " Tick each topic's related COs in the T&amp;L Section's topic-wise plan, and the AI can link topics to COs directly." : "")
     : `The prompt can include the topics of the ${doc("spec","Course Specifications")} (4.1) and the week-wise plan and assessment methods of the ${doc("outline","Course Outline")} (§16, §15). None are filled yet; once they are, the AI's suggestions stay with what the course teaches.`;
-  return `<p style="font-size:11.5px;margin:0 0 6px;color:var(--muted);line-height:1.45">${body}</p>`;
+  return `<p style="font-size:11.5px;margin:0 0 6px;color:var(--muted);line-height:1.45">${body}${wpNote}</p>`;
 }
 function migPromptText(c){
-  const raise = cepLevelPolicy()==="c3", R=migRuleLines(raise), X=migExampleLines(c);
+  const R=migRuleLines(), X=migExampleLines(c);
   const OL=migPlanLines(c, MIG_PLAN_USE_CONVERT);
   const L=migKnowledgeBase();
   L.push("");
   L.push("You are helping a university teacher convert the Course Outcomes (COs) of one course from the BAETE Accreditation Manual Version 2.2 to Version 3.0. Propose; do not decide. The teacher reviews every line and may amend it.");
   L.push("");
-  L.push("WHAT YOU ARE PRODUCING — read this before the rules. You are proposing the CLAIM each outcome will make under Version 3: its PO, its Knowledge Profile attributes, its complex-problem and complex-activity attributes, its indicators and its SDGs. The teacher then designs the semester's assessment to match that claim, and the software audits the evidence afterwards, question by question. You are NOT auditing evidence and you have none — no assessment items, no rubrics, no marks are given to you, and none are needed. So never withhold an attribute on the ground that you cannot see the evidence for it. Propose from the INTENDED LEARNING expressed in the CO's own wording."
-    + (OL.length? " The course plan given below is not such evidence either: it shows what the course covers, so that suggested enhancements stay realistic." : ""));
+  L.push("WHAT YOU ARE PRODUCING — read this before the rules. You are proposing the CLAIM each outcome will make under Version 3: its PO, its Knowledge Profile attributes, its complex-problem and complex-activity attributes, its indicators and its SDGs. The teacher then designs the semester's assessment to match that claim, and the software audits the evidence afterwards, question by question. You are NOT auditing evidence: no marks or rubrics are given to you. Propose WK, indicators and SDGs from the INTENDED LEARNING expressed in the CO's own wording, and do not withhold them because you cannot see the evidence. WP is the exception: under the strict WP rules (rule 4a) a complex-problem claim needs the Version 2.2 outline's P claim and an open-ended assessment that the course already has."
+    + (OL.length? " The course plan below shows what the course teaches and how it assesses each CO." : " No course plan is given, so no open-ended assessment can be confirmed and no CO can carry WP."));
   L.push("");
   L.push("Equally, never invent. Do not add complexity, sustainability considerations, stakeholder involvement, innovation, or any other requirement to the CO merely to satisfy what its mapped PO or indicator expects. Where the CO falls short of what its indicator calls for, say so in the Gap field; do not close the gap yourself. Do not silently expand the CO's intended learning scope. Migrate what is established, propose what is defensible, flag what is uncertain, suggest what could be improved, and never present any of these as an approved claim.");
   L.push("");
@@ -6405,26 +6415,27 @@ function migPromptText(c){
   L.push("");
   L.push("SELF-CHECK before you write the output:");
   L.push("- Every WK, WP, EA and SDG number carries a tag; no (I) on WP, EA or SDG; no (E) in any attribute field.");
-  L.push("- Apart from inherited (R) records flagged Record-conflict, no CO has WP1 alone, and every WP set has two or more numbers or is —.");
+  L.push("- Every WP set is WP1 plus one or two more, three in all at most, or —.");
   L.push("- No WP1 rests on specialist subject matter alone: the wording must indicate both in-depth knowledge and a first-principles approach.");
-  L.push("- Apart from flagged (R) records, no CO at C1 or C2 carries any WP.");
-  L.push("- Apart from flagged (R) records, no CO carries WP unless the indicator chosen for it mentions complex engineering problems; a design or analysis CO is no exception.");
-  L.push("- A — in WP has a [Wording] gap only where rule 4a calls for WP; a CO that builds knowledge or supplies a method has no gap.");
+  L.push("- No CO at C1, C2 or C3 carries any WP, recorded or new.");
+  L.push("- Every WP number was claimed as P in the Version 2.2 outline and is tagged (R); no WP is added during the migration.");
+  L.push("- No CO carries WP unless the course plan shows an open-ended assessment of it (design project, open-ended assignment, case study or lab investigation); quizzes, class tests and a standard final exam do not count, and no course plan means no WP.");
+  L.push("- No conditional WP: a WP candidate without the outline's P claim or an open-ended assessment has WP: — and, at most, an [Evidence] gap naming the assessment to add.");
+  L.push("- Every Reason for a WP names the exact conflicting requirement, or the unfamiliar or non-obvious element, that justifies it; every recorded P claim that was dropped or trimmed is named in a [Record-conflict] gap.");
   L.push("- No EA unless the CO's own wording names a complex engineering activity.");
   L.push("- Every CO on PO2, PO3 or PO6 with SDG: — has an [SDG] gap where its subject leads naturally to a goal"+(OL.length? ", whether or not the course plan covers that goal," : ",")+" and none where it does not; a goal suggested in a Gap never appears in the SDG field.");
-  L.push("- No WP7 on a single-element outcome unless inherited and flagged.");
+  L.push("- No WP7 on a single-element outcome.");
   L.push("- No WP is justified by the action verb or the Bloom level alone.");
   L.push("- Every [Bloom] gap either states both levels and the student action, or says the level is unclear and what expected work would settle it; no level is judged by the first verb alone.");
   L.push("- No WK5 is justified by the presence of design alone.");
   if(OL.length) L.push("- Every possible enhancement builds on a topic or assessment in the course plan, or says that the course would need to add it; no claim, statement or level rests on the course plan.");
-  L.push("- Every proposed PO has a PI, or a Gap entry under rule 6b.");
+  L.push("- Every proposed PO has a PI, or a [PO-alignment] gap under rule 4g or 6b.");
   L.push("- Rule 6c comparison done for each PI.");
   L.push("- No Reason contains the words \"only if\" about an attribute you have proposed.");
   L.push("- No Reason or Gap cites a rule number or mentions a committee.");
   L.push("- Each line describes only the CO with its number, and no CO number appears twice.");
-  L.push(raise
-    ? "- No level has been raised or lowered except under rule 4g, and no statement has been rewritten beyond rules 4g and 5."
-    : "- No level has been raised or lowered, and no statement has been rewritten beyond rule 5.");
+  L.push("- No level has been raised or lowered, and no statement has been rewritten beyond rule 5.");
+  L.push("- Every cognitive CO two or more levels below its PO's typical range has PI: — for that PO and a [PO-alignment] gap naming the PO where it fits, or a [Bloom] gap where its real demand is higher.");
   L.push("");
   L.push(MIG_PLAIN_NOTE);
   L.push(MIG_ONE_CO_NOTE);
@@ -6432,8 +6443,7 @@ function migPromptText(c){
   L.push("OUTPUT — exactly one line per CO, in this order, with an empty line between COs, and nothing else: no introduction, no headings, no bullet points, no bold, no code block and no markdown table. OCM reads these lines automatically, so each CO must be ONE line that begins with CO<n> | and separates its fields with |, exactly as in the examples below; any other layout cannot be read. The empty line keeps the COs apart in chat windows that join lines without one:");
   L.push("CO<n> | <proposed statement, beginning with a capital letter> | PO: <numbers> | Level: <C/A/P + number> | WK: <numbers with tags or —> | WP: <numbers with tags or —> | EA: <numbers with tags or —> | PI: <labels or —> | SDG: <numbers with tags or —> | Gap: <[type] one sentence with one possible enhancement, or —> | Reason: <one sentence naming what changed and why>");
   L.push("");
-  L.push("Illustrative examples only — do not copy their values. Each obeys every rule above."
-    + (raise? " This program raises a C1 or C2 outcome on PO1–PO6 where its content allows (rule 4g); read CO11, CO12 and CO15 as outcomes whose content does not." : ""));
+  L.push("Illustrative examples only — do not copy their values. Each obeys every rule above.");
   ["co9","co10","co11","co12","co13","co14","co15","co16"].forEach(k=>{ L.push(""); L.push(X[k]); });
   L.push("");
   L.push(`NOW WRITE THE OUTPUT for ${c.cos.length===1? "CO1" : "CO1 to CO"+c.cos.length}: ${c.cos.length===1? "one line" : "one line each, with an empty line between them"}, in the OUTPUT format above, and nothing else.`);
@@ -6455,7 +6465,7 @@ function migProposalLine(n, r, co){
   return `CO${n} | ${r.statement||co.statement||""} | PO: ${(r.po||[]).join(", ")||"—"} | Level: ${r.lvl||migV22Lvl(co)} | WK: ${tag("wk")} | WP: ${tag("wp")} | EA: ${tag("ea")} | PI: ${(r.pi||[]).join(", ")||"—"} | SDG: ${tag("sdg")} | Gap: ${r.gap||"—"} | Reason: ${r.reason||"—"}`;
 }
 function migRewritePromptText(c){
-  const raise = cepLevelPolicy()==="c3", R=migRuleLines(raise), X=migExampleLines(c), { p1b } = migExPIs(c);
+  const R=migRuleLines(), X=migExampleLines(c), { p2c } = migExPIs(c);
   const T=migRewriteTargets(c);
   const OL=migPlanLines(c, MIG_PLAN_USE_REWRITE);
   const L=migKnowledgeBase();
@@ -6483,21 +6493,22 @@ function migRewritePromptText(c){
   L.push(...migClaimBasisLines());
   L.push("");
   L.push("CONVERSION RULES THAT STILL APPLY — numbered as in the conversion. They judge every attribute on a rewritten line exactly as they judged the original; wherever they speak of the CO's wording, read the NEW wording.");
-  [R.r3, R.r4, R.r4d, R.r4e, R.r4f, R.r6, R.r7, R.r8].forEach(a=>L.push(...a));
+  [R.r3, R.r4, R.r4d, R.r4e, R.r4f, R.r4g, R.r6, R.r7, R.r8].forEach(a=>L.push(...a));
   L.push("");
   L.push("REWRITE RULES — follow every one:");
   L.push("R1. Keep the subject matter. Close the gap by rewording what the CO already covers — its topic, its object and its kind of performance — adding only what the teacher's note"+(OL.length? " or the course plan" : "")+" supports or, where "+(OL.length? "neither covers it" : "there is no note")+", the enhancement the gap itself suggests. Never add a topic. Keep the teacher's phrasing wherever it does not cause the gap, and keep the statement to one sentence with one observable verb.");
-  L.push("R1a. KEEP THE STATEMENT GENERAL AND SHORT. The teacher's note usually describes one task as it is set. Read it as evidence of the kind of problem students solve, not as wording for the statement. The statement names the capability that task shows — what students do, to what kind of object, and the demand that closes the gap — in words that would still hold for a different task of the same kind. Leave the task's particulars out of the statement: given values, angles, dimensions, a named part, a load case or a data set belong in the Assessment field. Say the demand in the subject's own terms, at the level of the course topic: name the governing theory once, by its general name (for example \"the beam bending equations\", \"lamination theory\", \"power cycle analysis\") — that is what shows a first-principles approach — and the actual requirements that pull against each other (for example stiffness against weight). Never list particular criteria, models, matrices, cycles or equations: write \"failure criteria\", not \"the maximum stress, Tsai-Hill and Tsai-Wu criteria\"; \"power cycles\", not \"the Rankine, Brayton and Otto cycles\". Those details, and the sub-topics of the course plan, belong in the course plan and the Assessment field, never in the statement. Never copy wording from the attribute definitions into a statement — \"first principles\", \"in-depth knowledge\", \"conflicting requirements\", \"no obvious solution\", \"complex engineering problem\" — the Reason says which part of the wording carries each attribute. Claim no more than the gap needs: WP1 and one other attribute close a [Wording] gap, and each further attribute adds a clause the CO does not need. Test: more than one examination question or assignment could assess the statement, and it reads as one plain sentence of about 20 words, never more than 25.");
-  L.push("R2. Every attribute on a rewritten line must be justified by the NEW wording under rules 3, 4, 4c, 4f and 6; tag it (D) where the new wording names or plainly entails it. Inherited (R) records keep their tag. Nothing is tagged (E): an enhancement is either written into the statement, and then tagged (D), or left in the Gap.");
+  L.push("R1a. KEEP THE STATEMENT GENERAL AND SHORT. The teacher's note usually describes one task as it is set. Read it as evidence of the kind of problem students solve, not as wording for the statement. The statement names the capability that task shows — what students do, to what kind of object, and the demand that closes the gap — in words that would still hold for a different task of the same kind. Leave the task's particulars out of the statement: given values, angles, dimensions, a named part, a load case or a data set belong in the Assessment field. Say the demand in the subject's own terms, at the level of the course topic: name the governing theory once, by its general name (for example \"the beam bending equations\", \"lamination theory\", \"power cycle analysis\") — that is what shows a first-principles approach — and the actual requirements that pull against each other (for example stiffness against weight). Never list particular criteria, models, matrices, cycles or equations: write \"failure criteria\", not \"the maximum stress, Tsai-Hill and Tsai-Wu criteria\"; \"power cycles\", not \"the Rankine, Brayton and Otto cycles\". Those details, and the sub-topics of the course plan, belong in the course plan and the Assessment field, never in the statement. Never copy wording from the attribute definitions into a statement — \"first principles\", \"in-depth knowledge\", \"conflicting requirements\", \"no obvious solution\", \"complex engineering problem\" — the Reason says which part of the wording carries each attribute. Claim no more than the gap needs: each further attribute adds a clause the CO does not need. Test: more than one examination question or assignment could assess the statement, and it reads as one plain sentence of about 20 words, never more than 25.");
+  L.push("R2. Every attribute on a rewritten line must be justified by the NEW wording under rules 3, 4, 4c, 4f and 6; tag it (D) where the new wording names or plainly entails it. Inherited (R) records keep their tag. Nothing is tagged (E): an enhancement is either written into the statement, and then tagged (D), or left in the Gap. WP follows rule 4a exactly as in the conversion: a rewrite never adds a WP number the Version 2.2 outline did not claim, and gives no WP below C4 or without an open-ended assessment that the course already has.");
   L.push("R3. Level. Keep the recorded level. Change it only where the CO's gap is [Bloom] AND the teacher's note shows that the course teaches and assesses the outcome at the new level; then choose a verb that belongs to the new level and begin the Reason with \"Level changed from <old> to <new>\". Without such a note, you may instead keep the level and replace the verb with one that belongs to it, where that keeps the intended learning. Otherwise keep the level and leave the gap. Never change the domain (C, A or P).");
   L.push("R4. PO. Keep the proposed PO unless the gap is [PO-alignment]; then you may move the CO to the PO it really serves, with that PO's indicator, and say so in the Reason.");
   L.push("R5. ASSESSMENT. Every rewritten line names, in the Assessment field, the assessment task the teacher must set to show that students achieve the new claim — concrete enough to write an examination question or assignment brief from: what students are given and what they must produce. This is where the particulars of the teacher's note go."+(OL.length? " Use an assessment the course plan already lists, where one fits." : "")+" Where the teacher's note contradicts a rewrite, or a rewrite would need a topic the course does not cover, do not rewrite: return the current proposal unchanged, with Closes: — and Assessment: —, and give the reason in the Reason field.");
-  L.push("R6. A [Record-conflict] gap: either rewrite so that the inherited record becomes a valid Version 3 claim (for example a level and wording that genuinely support WP1 and WP7 on a system of interacting parts), or return the CO unchanged so that the teacher can confirm or drop the record. Never remove an inherited attribute yourself.");
+  L.push("R6. A [Record-conflict] gap records Version 2.2 claims the conversion dropped or trimmed, or an inherited attribute that conflicts with Version 3. A rewrite may restore a dropped WP only where the new level is C4 or above, the course already has an open-ended assessment of the CO, and the cap in rule 4a still holds; otherwise return the CO unchanged so that the teacher can confirm the record. Never remove an inherited attribute yourself.");
   L.push("R7. A partial fix is allowed. Closes lists the gap types the rewrite closes; the Gap field states what is left, with its type label, or —.");
   L.push("R8. An [SDG] gap is closed only by wording that makes the goal part of what students do and are assessed on — for example comparing energy use, emissions or recyclability — never by naming the goal alone. Use the goal the gap or the teacher's note names; it is then claimed (D) under rule 7.");
+  L.push("R9. An [Evidence] gap is not closed by a rewrite: WP needs the outline's P claim and an open-ended assessment that the course already has, and new wording supplies neither. Leave [Evidence] in the Gap; a rewrite may still close the CO's other gaps.");
   L.push("");
   L.push(...migGapLines());
-  L.push("In this step the ALIGNMENT GAP labels describe only what a rewrite leaves open; rules R1–R8 decide what the statement, the level and the PO may change.");
+  L.push("In this step the ALIGNMENT GAP labels describe only what a rewrite leaves open; rules R1–R9 decide what the statement, the level and the PO may change.");
   L.push("");
   L.push("SELF-CHECK before you write the output:");
   L.push("- One line for each CO listed above, no line for any other CO, and nothing carried over from one CO to another.");
@@ -6506,9 +6517,12 @@ function migRewritePromptText(c){
   L.push("- No rewritten statement lists particular criteria, models, matrices or sub-topics; each names its theory at most once, by its general name.");
   L.push("- No rewritten statement carries the particulars of one task (given values, angles, dimensions, a named part or load case); they are in the Assessment field, and more than one question could assess the statement.");
   L.push("- Every attribute on a rewritten line is justified by the new wording (D) or inherited (R); no (I) on WP, EA or SDG; no (E) anywhere.");
-  L.push("- Apart from inherited records left for the teacher to confirm, every WP set has WP1 and at least one more, or is —, and no line at C1 or C2 carries any WP.");
+  L.push("- Every WP set is WP1 plus one or two more, three in all at most, or —; no line at C1, C2 or C3 carries any WP.");
   L.push("- No WP is justified by the action verb or the Bloom level alone.");
-  L.push("- Apart from inherited records left for the teacher to confirm, no line carries WP unless the indicator chosen for it mentions complex engineering problems.");
+  L.push("- No line carries a WP number the Version 2.2 outline did not claim, or WP without an open-ended assessment that the course already has; an [Evidence] gap stays open.");
+  L.push("- No WP1 rests on specialist subject matter alone: the new wording names the theory or equations students apply, which shows the first-principles approach, as well as the specialist knowledge.");
+  L.push("- No EA unless the new wording names a complex engineering activity.");
+  L.push("- No WP7 on an outcome about a single element; WP7 needs a system of interacting parts or sub-problems.");
   L.push("- No level change without a [Bloom] gap and a teacher's note that supports it; no change of domain.");
   L.push("- No PO change without a [PO-alignment] gap.");
   L.push("- Every rewritten line has an Assessment task; every unchanged line has Closes: — and Assessment: —.");
@@ -6525,12 +6539,12 @@ function migRewritePromptText(c){
   L.push("Illustrative examples only — do not copy their values. Each input is a conversion example; each output obeys every rule above.");
   L.push("");
   L.push("Example A — input:");
-  L.push("CO14");
-  L.push(" Version 2.2 record: CO14 | Apply the beam bending equations to compute stresses in a stepped shaft | PO1 | C3 | — | — | —");
-  L.push(" Current proposal: "+X.co14);
-  L.push(" Teacher's note: students are given a stepped shaft carrying two pulleys, its belt loads, an allowable stress of 80 MPa and a deflection limit of 0.5 mm, and choose the diameters that keep its mass lowest");
+  L.push("CO10");
+  L.push(" Version 2.2 record: CO10 | Analyze the steady-state performance of a two-stage vapor-compression refrigeration system with an intercooler | PO2 | C4 | K3 | — | —");
+  L.push(" Current proposal: "+X.co10);
+  L.push(" Teacher's note: for a given cooling load, students compute the power input and COP of the system with and without the intercooler and compare its energy use; the course has no design project");
   L.push("Example A — output (rewritten at the same level):");
-  L.push(`CO14 | Apply the beam bending equations to size stepped shafts against competing strength, stiffness and mass limits | PO: 1 | Level: C3 | WK: 3 (D) | WP: 1 (D), 2 (D) | EA: — | PI: ${p1b} | SDG: — | Closes: [Wording] | Assessment: an examination or assignment task like the one in the note: given a stepped shaft carrying two pulleys, its belt loads, an allowable stress and a deflection limit, students size the diameters from the beam bending equations for the lowest mass and justify how they traded the limits against one another | Gap: — | Reason: "apply" and C3 are kept; the note supplies the competing limits, and its particular loads and values go into the assessment task so that the CO still covers other shafts; WP1 because sizing the diameters from the beam bending equations is analysis from engineering fundamentals, and WP2 because the strength, stiffness and mass limits pull against one another; ${p1b} matches the use of fundamentals and its WK3 is carried.`);
+  L.push(`CO10 | Analyze the steady-state performance and energy use of a two-stage vapor-compression refrigeration system with and without an intercooler | PO: 2 | Level: C4 | WK: 3 (D) | WP: — | EA: — | PI: ${p2c} | SDG: 7 (D) | Closes: [SDG] | Assessment: an assignment task like the one in the note: for a given cooling load, students compute the power input and COP of the system with and without the intercooler and compare the energy use | Gap: [Evidence] the Version 2.2 outline claimed no P for this CO and the course has no open-ended assessment of it, so no WP is claimed; an open-ended task that analyzes the cycle as a system would have to be added, and claimed in the outline, before WP1 and WP7 could be claimed in a future offering | Reason: "analyze" and C4 are kept; the note supplies the comparison of energy use, which makes SDG 7 part of what students do and are assessed on; WK3 because cycle analysis rests on thermodynamic fundamentals; ${p2c} matches the analysis and its WK3 is carried; the [Evidence] gap stays open because new wording cannot supply the assessment that WP needs.`);
   L.push("");
   L.push("Example B — input:");
   L.push("CO15");
@@ -6538,7 +6552,7 @@ function migRewritePromptText(c){
   L.push(" Current proposal: "+X.co15);
   L.push(" Teacher's note: students describe the stages one by one; there is no task on the cure of a whole part or on how the stages interact");
   L.push("Example B — output (not rewritten):");
-  L.push(X.co15.replace(/ \| Gap: /, " | Closes: — | Assessment: — | Gap: ").replace(/ \| Reason: .*$/, " | Reason: not rewritten, because the teacher's note says students only describe the stages, so no honest wording at this level would make the inherited WP1 and WP7 a valid claim; the claims stay as they are for the teacher to confirm or drop."));
+  L.push(X.co15.replace(/ \| Gap: /, " | Closes: — | Assessment: — | Gap: ").replace(/ \| Reason: .*$/, " | Reason: not rewritten, because the teacher's note says students only describe the stages: WP needs C4 and an open-ended assessment of the whole cure, which the course does not set, so the dropped P1 and P7 stay recorded in the Gap for the teacher to confirm."));
   L.push("");
   L.push(`NOW WRITE THE OUTPUT for ${T.map(x=>"CO"+(x.i+1)).join(", ")}: ${T.length===1? "one line" : "one line each, with an empty line between them"}, in the OUTPUT format above, and nothing else.`);
   return L.join("\n");
@@ -6568,7 +6582,7 @@ function migGapText(val){
   const t=String(val||"").trim();
   return /^(?:[—–-]+|none\.?|n\/?a)?$/i.test(t)? "" : t;
 }
-const MIG_GAP_TYPES = ["Wording","Bloom","PO-alignment","SDG","Record-conflict","Foundational"];   // Foundational: older proposals only
+const MIG_GAP_TYPES = ["Wording","Bloom","PO-alignment","SDG","Evidence","Record-conflict","Foundational"];   // Foundational: older proposals only
 function migGapTypes(gap){
   const out=[], norm=s=>String(s).toLowerCase().replace(/[^a-z]/g,"");
   /* "[Bloom] + [SDG]" as asked, and also "[Bloom+SDG]", "[Bloom, SDG]" or "[Bloom and SDG]". */
@@ -6727,17 +6741,45 @@ function migReadProposal(){
   if(missing.length) alert(migMissingMsg(missing, c.cos.length));
 }
 /* The referee: deterministic checks on whatever was proposed — by the AI or by hand. */
-/* Apply (C3) is the floor for a complex-problem claim: WP1 speaks of an analytical approach and
-   WP3 of modelling and originality, and at Remember or Understand nothing is being solved. This
-   holds regardless of the policy below. EA is deliberately exempt — a complex ACTIVITY can be
-   comprehended (indicator 9a is exactly that) without the outcome solving a complex problem. */
-const CEP_MIN_LEVEL = 3;
-function cepLevelPolicy(){ return (inst().defaults||{}).minLvlCEP==="c3" ? "c3" : "keep"; }
+/* The strict WP rules for this migration (AUST, adopted from IQAC): no WP below Analyze (C4), none the
+   Version 2.2 outline did not claim, none without an open-ended assessment of the CO, and at most WP1
+   plus two. EA is exempt from the level floor — a complex ACTIVITY can be comprehended (indicator 9a
+   is exactly that) without the outcome solving a complex problem. */
+/* Typical CO level for each Version 3 PO — AUST practice heuristics from IQAC's migration guidance,
+   not BAETE rules (rule 4g). MIG_PO_CMIN is the bottom of the cognitive range, where the PO has one;
+   a cognitive CO two or more levels below it is a weak correlation under Criterion 3(v). */
+const MIG_PO_RANGE = {1:"C2–C3",2:"C3–C4",3:"C5–C6",4:"C4–C6",5:"C3–C5, or P",6:"C4–C5",7:"A2–A4",8:"A or P",9:"A or P, or C3",10:"C3–C4",11:"A2–A3, or C4",12:"C2–C3, or A"};
+const MIG_PO_CMIN = {1:2,2:3,3:5,4:4,5:3,6:4,9:3,10:3,11:4,12:2};
+const MIG_WP_MIN_LEVEL = 4;     // strict WP rules: no WP below Analyze (C4)
+
 function coLevelNum(co){
   const d=(co.btDomain||"Cognitive").charAt(0);
   if(d==="A") return +String(lvlTag(co.bloomA)||"").replace(/\D/g,"")||0;
   if(d==="P") return +String(lvlTag(co.bloomP)||"").replace(/\D/g,"")||0;
   return BLOOMS.indexOf(co.bloom)+1;
+}
+/* The open-ended assessment the strict WP rules require: a design project, open-ended assignment,
+   case study or lab investigation that measures the CO. Read from the course's assessments (each
+   question tagged to a CO), by type or by name; an Assignment counts only once the teacher confirms
+   it is open-ended. Without tagged assessments, the week plan can only show that one exists. */
+const MIG_OPEN_TYPES = ["Project","Lab/Sessional","Final Report"];
+const MIG_OPEN_NAME_RE = /project|design|case[- ]?stud|\blab\b|laborator|investigat|sessional/i;
+function migOpenEnded(c, co){
+  const nm=a=>a.name||a.type||"an assessment";
+  const assess=(c.assessments||[]).filter(a=>a.type!=="Class Performance" && a.type!=="Attendance");
+  const tagged=assess.filter(a=>(a.items||[]).some(q=>q.coId));
+  if(tagged.length){
+    const mine=tagged.filter(a=>(a.items||[]).some(q=>q.coId===co.id));
+    const open=mine.filter(a=>MIG_OPEN_TYPES.indexOf(a.type)>=0 || MIG_OPEN_NAME_RE.test(a.name||""));
+    if(open.length) return { kind:"yes", names:open.map(nm) };
+    const asg=mine.filter(a=>a.type==="Assignment" || /assignment/i.test(a.name||""));
+    if(asg.length) return { kind:"maybe", names:asg.map(nm) };
+    return { kind:"no", names:mine.map(nm) };
+  }
+  const o=(c.aust||{}).outline||{};
+  const plan=[...(o.weeks||[]).map(w=>(w&&w.m)||""), ...(o.methods||[]).map(m=>(m&&m.name)||"")]
+    .map(t=>String(t).trim()).filter(t=>MIG_OPEN_NAME_RE.test(t) || /assignment/i.test(t));
+  return plan.length? { kind:"plan", names:[...new Set(plan)] } : { kind:"none", names:[] };
 }
 function migRefereeFlags(c, co){
   const f=[]; const r=migOf(c).rows[co.id]||{};
@@ -6761,61 +6803,62 @@ function migRefereeFlags(c, co){
       else if(t==="R" && rec[g].indexOf(k)<0) f.push({sev:"warn", text:`${PRE[g]}${k} is given as carried over from the Version 2.2 outline, but that outline ${g==="sdg"?"has no SDGs":"has no "+P22[g]+k}.`});
     });
   });
-  ["wk","wp","ea"].forEach(g=>{ const lost=rec[g].filter(k=>(r[g]||[]).indexOf(k)<0);
+  ["wk","ea"].forEach(g=>{ const lost=rec[g].filter(k=>(r[g]||[]).indexOf(k)<0);
     if(lost.length) f.push({sev:"warn", text:`The Version 2.2 record claims ${lost.map(k=>P22[g]+k).join(", ")}, which the proposal drops. An attribute claimed in the Version 2.2 outline is normally carried over, and flagged if it conflicts, rather than dropped — if dropping it is deliberate, say why on the CO Modification Request Form.`}); });
-  /* An inherited WP set that breaks a Version 3 rule is carried as record for the committee, not
-     removed or patched (rule 4d) — once flagged [Record-conflict] it is the committee's to resolve. */
+  /* The strict WP rules for this migration: WP only where the Version 2.2 outline claimed P, the CO is
+     at C4 or above and an open-ended assessment of it already exists, trimmed to WP1 plus at most two.
+     Dropping or trimming a recorded P claim is expected under these rules, so the Gap records it with
+     [Record-conflict] rather than OCM warning about it. */
   const inheritedWP = wp.length>0 && wp.every(k=>rec.wp.indexOf(k)>=0);
-  const asRecord = inheritedWP && gt.indexOf("Record-conflict")>=0;
-  const flagIt = inheritedWP? " It comes from the Version 2.2 outline: keep it and flag it [Record-conflict] in the Gap." : "";
-  if(wp.length && wp.indexOf(1)<0) f.push(asRecord
-    ? {sev:"warn", text:"WP without WP1, carried over from the Version 2.2 outline and flagged [Record-conflict] — Table 6.2 needs WP1 <i>and</i> some of WP2–WP7, so confirm the claim or drop it."}
-    : {sev:"danger", text:"WP claimed without WP1 — Table 6.2 defines a complex problem as WP1 <i>and</i> some or all of WP2–WP7."+flagIt});
-  else if(wp.length===1 && wp[0]===1) f.push(asRecord
-    ? {sev:"warn", text:"WP1 alone, carried over from the Version 2.2 outline and flagged [Record-conflict] — not a complex problem under Table 6.2 until the attribute that makes it complex is added, or the claim is dropped."}
-    : {sev:"danger", text:"WP1 alone is not a complex engineering problem — Table 6.2 requires WP1 <b>and</b> at least one of WP2–WP7. Add the attribute the wording justifies, or claim none."+flagIt});
-  if(wp.length>2 && !inheritedWP)
-    f.push({sev:"info", text:`${wp.length} WP attributes — more than two is unusual. Check each is supported by the wording itself, not by the verb or the level.`});
+  const lostP = rec.wp.filter(k=>wp.indexOf(k)<0);
+  if(lostP.length && gt.indexOf("Record-conflict")<0)
+    f.push({sev:"warn", text:`The Version 2.2 outline claimed ${lostP.map(k=>"P"+k).join(", ")}, which the proposal drops. That can be right under the strict WP rules, but name the dropped claims and the reason in a [Record-conflict] gap.`});
+  const newWP = wp.filter(k=>rec.wp.indexOf(k)<0);
+  if(newWP.length) f.push({sev:"danger", text:`WP${newWP.join(", WP")} ${newWP.length>1?"were":"was"} not claimed in the Version 2.2 outline${rec.wp.length? "" : ", which claimed no P for this CO"}. The strict WP rules add no WP during the migration; at most, name the CO as a WP candidate in an [Evidence] gap.`});
+  if(wp.length && wp.indexOf(1)<0)
+    f.push({sev:"danger", text:"WP claimed without WP1 — Table 6.2 defines a complex problem as WP1 <i>and</i> some or all of WP2–WP7."});
+  else if(wp.length===1 && wp[0]===1)
+    f.push({sev:"danger", text:"WP1 alone is not a complex engineering problem — Table 6.2 requires WP1 <b>and</b> at least one of WP2–WP7. Keep the attribute the course evidences, or claim none."});
+  if(wp.length>3)
+    f.push({sev:"warn", text:`${wp.length} WP attributes. The strict WP rules allow WP1 plus at most two, each directly evidenced — trim the claim and name the dropped ones in a [Record-conflict] gap.`});
   if(/\bonly if\b/i.test(r.reason||"") && (wp.length||ea.length||(r.pi||[]).length))
     f.push({sev:"info", text:"The reason hedges an attribute it proposes (“only if …”). A claim is either made or not made — the evidence is checked later, in the CA and CQI Sections."});
   /* The proposed level, or the existing one where the proposal is silent. */
   const lvM=/^([CAP])(\d)$/.exec(r.lvl||""); const propLvl = lvM? +lvM[2] : coLevelNum(co);
   const propDom = lvM? lvM[1] : (co.btDomain||"Cognitive").charAt(0);
-  const lowCog = propDom==="C" && propLvl>0 && propLvl<CEP_MIN_LEVEL;
-  if(lowCog && wp.length)
-    f.push(asRecord
-      ? {sev:"warn", text:`WP carried over from the Version 2.2 outline on a ${propDom}${propLvl} outcome, flagged [Record-conflict]. The departmental convention puts a complex-problem claim at Apply (C3) or above, so confirm the claim or drop it; no further WP may be added at this level.`}
-      : {sev:"danger", text:`A complex-problem claim at ${propDom}${propLvl}. The departmental convention puts a complex-problem claim at Apply (C3) or above — WP1 needs a first-principles analytical approach, and nothing is solved at Remember or Understand. Either the level is understated, or the WP claim belongs to a later outcome.`+flagIt});
-  /* Complex-problem claims follow the CO's indicators, not its PO. WP is expected only where an
-     indicator the CO carries is about complex engineering problems (piIsCEP) and the CO itself works
-     at C3 or above; a C1/C2 CO builds knowledge for its indicator — its proper role, not a gap. Even
-     then the CO may supply a method such problems use, so this is information, not a warning. The
-     optional C3 policy in Setup is stated per PO, so it is checked per PO. */
+
+  const belowWP = propDom==="C" && propLvl>0 && propLvl<MIG_WP_MIN_LEVEL;    // below Analyze: no WP under the strict rules
+  if(belowWP && wp.length)
+    f.push({sev:"danger", text:`WP on a ${propDom}${propLvl} outcome. Under the strict WP rules WP needs C4 or above: standard derivations and formula applications, even multi-step ones, are not complex problems. Drop the WP${inheritedWP? ", and name the dropped Version 2.2 claim in a [Record-conflict] gap" : ""}.`});
+  /* The open-ended assessment rule 4a(iii) requires. */
+  const veh = migOpenEnded(c, co);
+  if(wp.length && !belowWP){
+    if(veh.kind==="no") f.push({sev:"warn", text:`WP needs an open-ended assessment of this CO (a design project, open-ended assignment, case study or lab investigation), but ${veh.names.length? "it is measured only by "+veh.names.join(", ") : "no assessment question is tagged to it"}. Drop the WP and record an [Evidence] gap naming the assessment to add.`});
+    else if(veh.kind==="maybe") f.push({sev:"info", text:`${veh.names.join(", ")} counts as the open-ended assessment only if it is open-ended — a design task, case study or investigation, not a set of standard problems. Confirm before keeping the WP.`});
+    else if(veh.kind==="plan") f.push({sev:"info", text:`The week plan mentions ${veh.names.join(", ")}, but no assessment in OCM is tagged to this CO, so the open-ended assessment the WP needs cannot be confirmed. Tag the assessment's questions to the CO in the Assessments Section.`});
+    else if(veh.kind==="none") f.push({sev:"warn", text:"No assessments or week plan are recorded for this course, so the open-ended assessment the WP needs cannot be confirmed. Under the strict WP rules, leave WP empty until it can be."});
+  }
+  if(!wp.length && rec.wp.length && !belowWP && (veh.kind==="yes" || veh.kind==="maybe"))
+    f.push({sev:"info", text:`This CO meets the strict WP conditions — the Version 2.2 outline claimed ${rec.wp.map(k=>"P"+k).join(", ")}, it is at ${propDom}${propLvl} and ${veh.names.join(", ")} assesses it — but claims no WP. Check whether WP1 and the attributes the course evidences should be kept.`});
+  /* The indicators of the proposed POs that are about complex problems (used below). */
   const setPI=(piSet(courseSetId(c)) || PI_SETS_BUILTIN.ME_Type1).pis;
   const cepPIs=(r.pi||[]).filter(l=>{ const mm=/^(\d+)([a-z])$/.exec(l); return mm && piIsCEP((setPI[+mm[1]]||[])[mm[2].charCodeAt(0)-97]); });
-  if(cepLevelPolicy()==="c3" && lowCog && cepPOs(pos).length && !wp.length){
-    const poTxt="PO"+cepPOs(pos).join(", PO");
-    f.push(gt.length
-      ? {sev:"warn", text:`${poTxt} with an outcome kept at ${propDom}${propLvl}, although the departmental setting puts outcomes on PO1–PO6 at Apply (C3) or above. The Gap records ${gapLbl}.`}
-      : {sev:"danger", text:`${poTxt} with an outcome at ${propDom}${propLvl}. The departmental setting puts outcomes on PO1–PO6 at Apply (C3) or above — raise the level where the content allows, or map the CO to a PO it serves.`});
-  }
-  else if(cepPIs.length && !wp.length && !lowCog){
-    const piTxt=cepPIs.join(", "), are=cepPIs.length>1? "are" : "is";
-    f.push(gt.length
-      ? {sev:"info", text:`No WP claimed. ${piTxt} ${are} about solving complex problems; the Gap records ${gapLbl}.`}
-      : {sev:"info", text:`No WP claimed, though ${piTxt} ${are} about solving complex problems. That is fine if this CO supplies knowledge or a method those problems use; if it is meant to solve one, its wording needs to show it.`});
-  }
-  /* The other side of the same rule: WP on a CO whose chosen indicators are not about complex
-     problems (in ME_Type1, 3a–3c). WP on PO7–PO12 is caught further down, and WP carried over from
-     the Version 2.2 outline is a matter for the record checks above. */
+  /* Level and PO fit (rule 4g) — AUST practice from IQAC's migration guidance, not a BAETE rule: a
+     cognitive CO two or more levels below its PO's typical range is a weak correlation. */
+  const weakFit=[];
+  if(propDom==="C" && propLvl>0) pos.forEach(p=>{ const lo=MIG_PO_CMIN[p]; if(!lo || propLvl>lo-2) return; weakFit.push(p);
+    const piHere=(r.pi||[]).some(l=>l.replace(/[a-z]$/,"")===String(p));
+    const noted=gt.indexOf("PO-alignment")>=0 || gt.indexOf("Bloom")>=0;
+    f.push(noted && !piHere
+      ? {sev:"info", text:`C${propLvl} sits ${lo-propLvl} levels below PO${p}'s typical range (${MIG_PO_RANGE[p]}); the Gap records ${gapLbl}.`}
+      : {sev:"warn", text:`C${propLvl} sits ${lo-propLvl} levels below PO${p}'s typical range (${MIG_PO_RANGE[p]}) — a weak link to PO${p} under Criterion 3(v), which asks for an appropriate correlation between COs and POs. ${piHere? "Do not keep the PO by giving it an indicator: drop the indicator and r" : "R"}ecord a [PO-alignment] gap naming the PO where the CO fits, or a [Bloom] gap if its real demand is higher. The range is AUST practice, not a BAETE rule.`}); });
+  /* A CO that carries WP is best described by an indicator about complex problems, where its PO has
+     one. Information only: the strict rules, not the indicator, decide WP. */
   const chosenPIs=(r.pi||[]).filter(l=>/^\d+[a-z]$/.test(l));
-  if(wp.length && !inheritedWP && chosenPIs.length && !cepPIs.length && cepPOs(pos).length){
-    const are=chosenPIs.length>1? "are" : "is";
+  if(wp.length && chosenPIs.length && !cepPIs.length && cepPOs(pos).length){
     const alt=[...new Set(cepPOs(pos))].flatMap(p=>(setPI[p]||[]).map((t,k)=>piIsCEP(t)? piLabel(p,k) : null).filter(Boolean));
-    f.push({sev:"warn", text:`WP claimed, but ${chosenPIs.join(", ")} ${are} not about complex problems. WP belongs where the CO's indicator is about solving complex problems — check that the wording really describes one${alt.length? ` and choose such an indicator (${alt.join(", ")})` : ""}, or drop the WP.`});
+    if(alt.length) f.push({sev:"info", text:`This CO carries WP, but ${chosenPIs.join(", ")} ${chosenPIs.length>1?"are":"is"} not about complex problems; ${alt.join(", ")} may describe it better.`});
   }
-  if(wp.indexOf(3)>=0 && propDom==="C" && propLvl===CEP_MIN_LEVEL)
-    f.push({sev:"info", text:"WP3 at C3. Bloom level neither establishes nor excludes it — the Reason should say why the problem has no obvious solution and demands creative modelling judgement."});
   if(ea.length && !ceaPOs(pos).length) f.push({sev:"warn", text:`EA claimed on PO${pos.join(", PO")} — only PO9 is written in terms of complex engineering activities. Confirm this is deliberate.`});
   if(wp.length && !cepPOs(pos).length) f.push({sev:"warn", text:`WP claimed on PO${pos.join(", PO")} — the complex-problem POs are PO1–PO6. Confirm this is deliberate.`});
   /* With indicators proposed for a PO, only what those indicators cite applies (see piCitedWKs()). */
@@ -6839,8 +6882,8 @@ function migRefereeFlags(c, co){
        is unsupported. An indicator need not match the CO's Bloom level — it states what the
        programme expects of a graduate, to which one course contributes a part. */
     f.push(gt.indexOf("PO-alignment")>=0
-      ? {sev:"warn", text:`PO${(r.po||[]).join(", PO")} is proposed with no indicator — the Gap records [PO-alignment] and names the PO this CO really serves. Re-map the PO, or, to keep the mapping, tick the indicator this CO contributes to most under ✎.`}
-      : {sev:"warn", text:`PO${(r.po||[]).join(", PO")} is proposed with no indicator, which leaves the mapping unsupported. Tick the indicator this CO contributes to most — a partial contribution is enough, and the indicator need not sit at the CO's own Bloom level — or change the PO. Candidates are offered under ✎.`});
+      ? {sev:"warn", text:`PO${(r.po||[]).join(", PO")} is proposed with no indicator — the Gap records [PO-alignment] and names the PO this CO really serves. Re-map the PO under ✎${weakFit.length? "" : ", or, to keep the mapping, tick the indicator this CO contributes to most"}.`}
+      : {sev:"warn", text:`PO${(r.po||[]).join(", PO")} is proposed with no indicator, which leaves the mapping unsupported. Tick the indicator this CO contributes to most — a partial contribution is enough, as long as the CO's level fits the PO's typical range — or change the PO. Candidates are offered under ✎.`});
   }
   (r.po||[]).forEach(pp=>{ if((r.pi||[]).length && !(r.pi||[]).some(l=>l.replace(/[a-z]$/,"")===String(pp)))
     f.push({sev:"warn", text:`PO${pp} carries no indicator of its own — every proposed PO needs at least one.`}); });
@@ -6881,10 +6924,7 @@ function migRefereeFlags(c, co){
       : {sev:"warn", text:`Level changed from ${preLv[0]} to ${lv[0]} by the rewrite without a [Bloom] gap — a rewrite keeps the level otherwise.`});
   }
   else if(lv && +lv[2]>curLvl){      // a rewrite that kept the conversion's level falls through to these
-    const byPolicy = cepLevelPolicy()==="c3" && dom==="C" && curLvl<CEP_MIN_LEVEL && +lv[2]===CEP_MIN_LEVEL && cepPOs(pos).length;
-    f.push(byPolicy
-      ? {sev:"info", text:`Level raised from C${curLvl} to C${CEP_MIN_LEVEL} under the departmental policy for complex-problem outcomes. This changes what is taught and examined: the semester's questions must reach that level.`}
-      : {sev:"warn", text:`Level raised from ${dom}${curLvl} to ${lv[1]}${lv[2]} — the rules say keep the level.`});
+    f.push({sev:"warn", text:`Level raised from ${dom}${curLvl} to ${lv[1]}${lv[2]} — the rules say keep the level.`});
   }
   else if(lv && lv[1]===dom && +lv[2]<curLvl)
     f.push({sev:"warn", text:`Level lowered from ${dom}${curLvl} to ${lv[1]}${lv[2]} — the rules say keep the level; a verb that disagrees with it is a [Bloom] gap.`});
@@ -6910,7 +6950,7 @@ function migPICandidates(c, co, r){
     return `<div style="margin-top:4px"><span style="font-size:11.5px;color:var(--muted)">PO${p} —</span> ${chips}</div>`;
   }).join("");
   return `<div style="flex:1 1 100%;min-width:100%">${groups}
-    <div style="font-size:11px;color:var(--muted);margin-top:3px">Hover a label for its full text. A partial contribution is enough, and an indicator need not sit at this CO's Bloom level.</div></div>`;
+    <div style="font-size:11px;color:var(--muted);margin-top:3px">Hover a label for its full text. A partial contribution is enough, as long as this CO's level fits the PO's typical range.</div></div>`;
 }
 function migTogglePI(coId, lbl){
   const c=activeCourse(); if(!c) return; const r=migOf(c).rows[coId]; if(!r) return;
@@ -6974,6 +7014,9 @@ const MIG_RW_NOTE_EXAMPLES = [
   ["Bloom",           "e.g., students work out three options and judge which best meets the stated requirement"],
   ["Wording",         "e.g., students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters"],
   ["SDG",             "e.g., students compare the energy use, emissions or recyclability of two design options"]];
+/* An [Evidence] gap needs an assessment the course already has, which new wording cannot supply; a
+   CO whose only gap is [Evidence] is not offered for rewriting. */
+function migRwCanClose(gap){ return migGapTypes(gap).some(t=>t!=="Evidence"); }
 function migRwNoteExample(gap){
   const t=migGapTypes(gap), hit=MIG_RW_NOTE_EXAMPLES.find(([k])=>t.indexOf(k)>=0);
   return hit? hit[1] : "e.g., what students are given, and what they have to produce";
@@ -6993,8 +7036,8 @@ function migRewritePanel(c){
     return `<tr>
       <td style="white-space:nowrap;vertical-align:top"><b>CO${i+1}</b></td>
       <td style="font-size:11.5px;vertical-align:top;min-width:200px">${r.gap? `<div style="color:#7a4b00">${migGapHtml(r.gap)}</div>` : '<span style="color:#2e8b57">✓ no gap left</span>'}</td>
-      <td style="text-align:center;vertical-align:top">${r.gap? `<input type="checkbox" ${rw.want?"checked":""} onchange="migRwSet('${co.id}','want',this.checked)" title="Include CO${i+1} in the rewrite prompt">` : ""}</td>
-      <td style="vertical-align:top;min-width:240px">${r.gap? `<textarea class="di" rows="2" style="width:100%;font-size:12px" placeholder="${esc(migRwNoteExample(r.gap))}" onchange="migRwSet('${co.id}','note',this.value)">${esc(rw.note||"")}</textarea>` : ""}</td>
+      <td style="text-align:center;vertical-align:top">${migRwCanClose(r.gap)? `<input type="checkbox" ${rw.want?"checked":""} onchange="migRwSet('${co.id}','want',this.checked)" title="Include CO${i+1} in the rewrite prompt">` : (r.gap? '<span style="font-size:11px;color:var(--muted)">needs an assessment, not new wording</span>' : "")}</td>
+      <td style="vertical-align:top;min-width:240px">${migRwCanClose(r.gap)? `<textarea class="di" rows="2" style="width:100%;font-size:12px" placeholder="${esc(migRwNoteExample(r.gap))}" onchange="migRwSet('${co.id}','note',this.value)">${esc(rw.note||"")}</textarea>` : ""}</td>
       <td style="font-size:11.5px;vertical-align:top;min-width:200px">${status}</td></tr>`; }).join("");
   return `<div class="no-print" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">${head}
     <p class="hint" style="margin:6px 0">The conversion proposed only what each CO's present wording supports. Here you can choose to have a CO <b>reworded so that it closes its gap</b> — which commits you to teach and assess the new claim this semester, so every rewrite says how it will be assessed. Nothing is rewritten unless you tick it. A note on <b>what the course actually does</b> for the CO keeps the AI from inventing; without one it may use only the enhancement the gap already suggests. A useful note says what students are given and what they have to produce — for example, <i>“students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters”</i>. Describe the task as you set it, details and all: the rewrite keeps the CO general and puts those details into how it will be assessed. A note such as <i>“covered in detail in class”</i> gives the AI nothing to work with. Each box shows an example suited to that CO's gap. A level changes only for a [Bloom] gap that your note supports.</p>
@@ -7069,7 +7112,7 @@ function v22ConvertCard(c){
       </div>
       <div style="flex:1;min-width:260px;background:#f4faf8;border:1px solid var(--border);border-radius:10px;padding:10px 12px">
         <div style="font-weight:700;color:var(--primary-dark)">3 · Review, then send it on</div>
-        <p style="font-size:12px;margin:4px 0 8px;line-height:1.45">OCM checks every line — the PO7 trap, WP without WP1, SDGs on the wrong PO, indicators outside the set, a changed level, an unmeasurable verb, an attribute claimed on the wrong basis (inferred where the wording is needed, only a suggestion, or said to come from the old outline when it does not), attributes of the old outline dropped, and missing gaps. ✎ edits a row; untick to leave a CO out.</p>
+        <p style="font-size:12px;margin:4px 0 8px;line-height:1.45">OCM checks every line — the PO7 trap, WP outside the strict WP rules (C4 or above, claimed in the old outline, an open-ended assessment), WP without WP1, SDGs on the wrong PO, indicators outside the set, a changed level, an unmeasurable verb, an attribute claimed on the wrong basis (inferred where the wording is needed, only a suggestion, or said to come from the old outline when it does not), attributes of the old outline dropped, and missing gaps. ✎ edits a row; untick to leave a CO out.</p>
         <div class="btn-row" style="margin:0"><button class="btn small secondary" onclick="migDraftComod()">📝 Draft modification rows (${n})</button> <button class="btn small" onclick="migAccept()">✔ Accept &amp; start the v3 course</button></div>
       </div>
     </div>
@@ -9736,12 +9779,7 @@ function renderSetup(){
       ${num("Target KPI (%)","defaults.kpiTarget",i.defaults.kpiTarget,"Share of students that must be above the pass mark for the outcome to count as attained")}
       ${num("Direct assessment weight (%)","defaults.wDirect",i.defaults.wDirect,"Indirect is always 100 − direct")}
     </div>
-    <label class="fld" style="max-width:640px;margin-top:8px" title="Applies to outcomes mapped to PO1–PO6, the outcomes written in terms of solving complex engineering problems">Outcomes mapped to the complex-problem POs (PO1–PO6)
-      <select class="di" onchange="instSet('defaults.minLvlCEP',this.value)">
-        <option value="keep" ${i.defaults.minLvlCEP!=="c3"?"selected":""}>Keep the level as written</option>
-        <option value="c3" ${i.defaults.minLvlCEP==="c3"?"selected":""}>Require Apply (C3) or above — the conversion raises a C1/C2 outcome</option>
-      </select></label>
-    <p style="font-size:11.5px;color:var(--muted);margin:2px 0 0;line-height:1.5">Nothing below Apply solves anything, so a C1 or C2 outcome never carries a complex-problem attribute either way. What this setting decides is what happens to such an outcome during conversion: left as written, or raised to C3 with an observable verb where its content allows. <b>Raising a level changes what is taught and examined</b>, so it is a departmental decision, recorded here rather than taken by the software on its own.</p>
+
     <label class="fld" style="max-width:420px;margin-top:8px">OBE framework for new courses
       <select class="di" onchange="instSet('defaults.fw',this.value)">
         <option value="v2.2" ${i.defaults.fw!=="v3"?"selected":""}>Version 2.2 — 12 POs without Indicators</option>
