@@ -7218,6 +7218,33 @@ function migSdgSuggestion(r){
   const enh=em? em[1].replace(/,?\s*which would\b.*$/i,"").replace(/[.;\s]+$/,"").trim() : "";
   return { goals:goals.sort((a,b)=>a-b), enh };
 }
+/* A gap's enhancement is a sentence of advice — "require comparison of alternative laminate stacking
+   sequences for material efficiency in the existing assignment on composite design" — but a line of
+   the week-wise plan is a topic. This keeps what students work on and drops where it is assessed and
+   why: "Material efficiency: comparing laminate stacking sequences (SDG 12)". The teacher can still
+   edit it before anything is added. */
+const MIG_GERUND = {comparison:"comparing",compare:"comparing",assessment:"assessing",assess:"assessing",evaluation:"evaluating",evaluate:"evaluating",
+  analysis:"analyzing",analyze:"analyzing",estimation:"estimating",estimate:"estimating",calculation:"calculating",calculate:"calculating",
+  selection:"selecting",select:"selecting",choose:"choosing",design:"designing",quantify:"quantifying",quantification:"quantifying"};
+function migWeekTopic(enh, goals){
+  const tag=(goals||[]).length? " (SDG "+goals.join(", SDG ")+")" : "";
+  const V=Object.keys(MIG_GERUND).join("|");
+  let t=String(enh||"").replace(/\s+/g," ").trim();
+  t=t.replace(/[,;]?\s*\b(?:which would|that would|bringing in|to bring in|so that|while|thereby)\b.*$/i,"");      // why
+  t=t.replace(/\s+(?:in|into|within|as part of|through|via)\s+(?:an?|the|its)\s+(?:existing\s+|current\s+|new\s+)?[^,;]*?\b(?:assignments?|projects?|tasks?|case[- ]stud(?:y|ies)|labs?|laboratory|exams?|examinations?|quiz(?:zes)?|class tests?|sessionals?)\b.*$/i,"");   // where it is assessed
+  t=t.replace(/^(?:to\s+)?(?:require|requiring|add|adding|include|including|introduce|introducing|set|setting|ask(?:ing)?\s+students\s+to|have\s+students|students)\s+/i,"");
+  t=t.replace(/^(?:an?|the)\s+/i,"");
+  t=t.replace(/^(?:[\w-]+\s+){0,3}?(?:assignment|task|project|case study|exercise|activity)\s+(?:in which students\s+|where students\s+|that\s+(?:asks\s+students\s+to\s+)?|asking\s+students\s+to\s+)?/i,"");
+  t=t.replace(/\b(?:alternative|several|different|candidate|various|two|three)\s+/gi,"").replace(/[.;,\s]+$/,"");
+  const m=new RegExp("^("+V+")\\s+(?:of\\s+)?(.+?)\\s+(?:for|by|in terms of|on the basis of|based on)\\s+(?:their\\s+|its\\s+)?(.+)$","i").exec(t);
+  if(m && m[3].length<=40) t=migCapFirst(m[3])+": "+MIG_GERUND[m[1].toLowerCase()]+" "+m[2];
+  else t=t.replace(new RegExp("^("+V+")(?:\\s+of)?\\b","i"), w=>MIG_GERUND[w.replace(/\s+of$/i,"").toLowerCase()]);
+  if(t.length>72){ const cut=t.slice(0,72), k=cut.lastIndexOf(","); t=k>35? cut.slice(0,k) : cut.replace(/\s+\S*$/,""); }
+  t=migCapFirst(t.replace(/[.;,\s]+$/,""));
+  return (t || "Sustainability: comparing design options by material use, energy or emissions")+tag;
+}
+/* An entry that serves several COs (one week line for a goal they share) carries all their keys. */
+function migAddKeys(a){ return a.keys || [a.key]; }
 /* The week of the Course Outline's plan that best matches a CO's linked topics and the given text. */
 function migGuessWeek(plan, co, extra){
   const a=plan.aust||{}, weeks=((a.outline||{}).weeks)||[], topics=((a.spec||{}).topics)||[];
@@ -7234,7 +7261,7 @@ function migGuessWeek(plan, co, extra){
    entry already added, or waiting to go in, is not offered twice. */
 function migAddCandidates(c){
   const m=migOf(c), tgt=migAddTarget(c), plan=tgt.course||c, out=[];
-  const taken=new Set([...(m.addsDone||[]), ...(m.adds||[]).map(a=>a.key)]);
+  const taken=new Set([...(m.addsDone||[]), ...(m.adds||[]).flatMap(migAddKeys)]);
   const push=a=>{ if(!taken.has(a.key)) out.push(a); };
   c.cos.forEach((co,i)=>{
     const r=m.rows[co.id]; if(!r || !r.accept) return;
@@ -7246,7 +7273,7 @@ function migAddCandidates(c){
     const needEA=p.ea.st==="need" && !mine.some(a=>MIG_OPEN_TYPES.indexOf(a.type)>=0 || MIG_OPEN_NAME_RE.test(a.name||""));
     const sug=needSDG? migSdgSuggestion(r) : { goals:[], enh:"" };
     const gTxt=sug.goals.length? "SDG "+sug.goals.join(", SDG ") : "";
-    const weekText = (sug.enh? migCapFirst(sug.enh) : "Sustainability task: compare the material use, energy or emissions of design options")+(gTxt? " ("+gTxt+")" : "");
+    const weekText = migWeekTopic(sug.enh, sug.goals);
     const sdgWeek = needSDG? migGuessWeek(plan, co, sug.enh) : -1;
     if(needWP) push({ key:co.id+":wp", kind:"assess", coId:co.id, coNo, type:"Assignment", on:true,
       name:`Open-ended assignment (${coNo}${needSDG && gTxt? ", "+gTxt : ""})`, goals: needSDG? sug.goals : [],
@@ -7260,12 +7287,26 @@ function migAddCandidates(c){
         name:`Assignment (${coNo}${gTxt? ", "+gTxt : ""})`, goals:sug.goals, week:sdgWeek,
         why:(gTxt||"A goal")+" must be assessed this offering, and no assignment or project measures this CO yet"+(gTxt? "" : "; no goal is named yet, so pick one first")+"." });
     }
-    if(needSDG) push({ key:co.id+":sdgw", kind:"week", coId:co.id, coNo, text:weekText, week:sdgWeek, on:sug.goals.length>0,
-      why:(gTxt||"A goal")+" must be taught this offering, not only named"+(gTxt? "" : "; no goal is named yet, so edit the text")+"." });
+    if(needSDG){
+      /* A week that already names the goal needs no second line for it. */
+      const wt=String((((plan.aust||{}).outline||{}).weeks||[])[sdgWeek]?.t||"");
+      const named=sug.goals.length && sug.goals.every(g=>new RegExp("\\bSDG\\s*"+g+"\\b","i").test(wt));
+      push({ key:co.id+":sdgw", kind:"week", coId:co.id, coNo, text:weekText, week:sdgWeek, goals:sug.goals, on:sug.goals.length>0 && !named,
+        why: named? `Week ${sdgWeek+1} already names ${gTxt}, so this is left unticked; tick it only if the week needs another line.`
+          : (gTxt||"A goal")+" must be taught this offering, not only named"+(gTxt? "" : "; no goal is named yet, so edit the text")+"." });
+    }
     if(needEA) push({ key:co.id+":ea", kind:"assess", coId:co.id, coNo, type:"Project", on:false, name:`Project (${coNo})`, goals:[], week:migGuessWeek(plan, co, ""),
       why:"EA would need a project, lab or design activity that assesses this CO; the wording would have to name it too, so this is left unticked." });
   });
-  return out;
+  /* COs whose goal lands in the same week get one line there, not one each. */
+  const merged=[];
+  out.forEach(a=>{
+    const same=a.kind==="week" && a.goals.length && merged.find(b=>b.kind==="week" && b.week===a.week && b.goals.join()===a.goals.join());
+    if(!same){ merged.push(a.kind==="week"? Object.assign(a, { keys:[a.key], coIds:[a.coId] }) : a); return; }
+    same.keys.push(a.key); same.coIds.push(a.coId); same.coNo+=", "+a.coNo; same.on=same.on||a.on;
+    if(a.text.length<same.text.length) same.text=a.text;
+  });
+  return merged;
 }
 function migAddBar(c){
   const m=migOf(c), n=migAddCandidates(c).length, wait=(m.adds||[]).length;
@@ -7308,7 +7349,8 @@ function migAddOpen(){
       place=`Assessments → ${esc(a.assessName)}`;
     } else {
       what=`<div style="font-weight:600">Teaching of the goal, added to the week's content</div>
-        <textarea class="di" data-k="${k}" data-f="text" rows="3" style="width:100%;box-sizing:border-box;font-size:12px;font-family:inherit;margin-top:3px">${esc(a.text)}</textarea>`;
+        <textarea class="di" data-k="${k}" data-f="text" rows="2" style="width:100%;box-sizing:border-box;font-size:12px;font-family:inherit;margin-top:3px">${esc(a.text)}</textarea>
+        <div style="color:var(--muted);margin-top:2px">A short topic, like the week's other entries; the task itself goes in the assessment.</div>`;
       place=`Course Outline §16, content of<br><select class="di" data-k="${k}" data-f="week" style="font-size:12px;max-width:230px;margin-top:3px">${migAddWeekOpts(plan, a.week, false)}</select>`;
     }
     return `<tr><td style="vertical-align:top;text-align:center"><input type="checkbox" data-k="${k}" data-f="on" ${a.on?"checked":""}></td>
@@ -7352,7 +7394,7 @@ function migAddConfirm(){
   migAddClose();
   if(tgt.course){
     const res=migAddApply(tgt.course, chosen);
-    m.addsDone=[...new Set([...(m.addsDone||[]), ...chosen.map(a=>a.key)])];
+    m.addsDone=[...new Set([...(m.addsDone||[]), ...chosen.flatMap(migAddKeys)])];
     save(); renderCOs();
     toast(`${res.n} entr${res.n===1?"y":"ies"} added to ${tgt.label}`+(res.skipped? ` (${res.skipped} could not be placed)` : ""));
   } else {
@@ -7370,7 +7412,7 @@ function migAddApply(course, adds){
   const item=(co,label)=>({ id:uid(), label, max:10, coId:co.id, level:primeLevelName(co), mandatory:true, group:"" });
   const addTo=(field, w, s, sep)=>{ if(!w) return; const cur=String(w[field]||"").replace(/[\s;,]+$/,""); w[field]=cur? cur+sep+s : s; };
   adds.forEach(a=>{
-    const co=course.cos.find(x=>x.id===a.coId); if(!co){ skipped++; return; }
+    const ids=a.coIds||[a.coId], co=course.cos.find(x=>ids.indexOf(x.id)>=0); if(!co){ skipped++; return; }
     if(a.kind==="assess"){
       const name=relabel(a.name, a, co);
       course.assessments.push({ id:uid(), name, type:a.type, weightPct:"", chooseK:"", sdg:(a.goals||[]).slice(), items:[item(co,"Q1")] });
@@ -7649,7 +7691,7 @@ function migAccept(){
   let added=0;
   if((m.adds||[]).length){
     added=migAddApply(n, m.adds).n;
-    m.addsDone=[...new Set([...(m.addsDone||[]), ...m.adds.map(a=>a.key)])]; m.adds=[];
+    m.addsDone=[...new Set([...(m.addsDone||[]), ...m.adds.flatMap(migAddKeys)])]; m.adds=[];
   }
   if(IS_EMBED){ embedAcceptV3(c, n, acc.length); return; }
   c.aust.migratedTo=n.id;
