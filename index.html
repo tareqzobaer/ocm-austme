@@ -6342,9 +6342,11 @@ function migExampleLines(c){
    included (its COs keep their ids); otherwise the teacher fills it in. The conversion uses the plan
    only to keep its suggested enhancements realistic; the rewrite step treats it as evidence of what
    the course does, after the teacher's note. */
-function migPlanFacts(c){
+/* nc is the course whose CO numbers the lines use, where the plan comes from another course: the
+   Version 3 course the entries of "Add to the offering" went into, which may have left COs out. */
+function migPlanFacts(c, nc){
   const a=(c&&c.aust)||{}, o=a.outline||{}, sp=a.spec||{}, one=v=>String(v||"").replace(/\s+/g," ").trim();
-  const coNo=id=>{ const k=((c&&c.cos)||[]).findIndex(co=>co.id===id); return k<0? null : "CO"+(k+1); };
+  const coNo=id=>{ const k=(((nc||c)&&(nc||c).cos)||[]).findIndex(co=>co.id===id); return k<0? null : "CO"+(k+1); };
   const topics=(sp.topics||[]).map(t=>({ name:String((t&&t.name)||"").split(/\r?\n/).map(one).filter(Boolean).join("; "),
     hrs:one(t&&t.planned), cos:((t&&t.cos)||[]).map(coNo).filter(Boolean) })).filter(t=>t.name);
   const weeks=(o.weeks||[]).map((w,i)=>({ n:i+1, t:one(w&&w.t), m:one(w&&w.m) })).filter(w=>w.t||w.m);
@@ -6352,13 +6354,16 @@ function migPlanFacts(c){
   /* The course's assessments and the COs their questions measure: the evidence the strict WP rules need. */
   const assess=((c&&c.assessments)||[]).filter(x=>x && x.type!=="Class Performance" && x.type!=="Attendance")
     .map(x=>({ name:one(x.name)||one(x.type)||"Assessment", type:one(x.type),
-      cos:[...new Set((x.items||[]).map(q=>coNo(q&&q.coId)).filter(Boolean))].sort((p,q)=>+p.slice(2)-+q.slice(2)) }))
+      cos:[...new Set((x.items||[]).map(q=>coNo(q&&q.coId)).filter(Boolean))].sort((p,q)=>+p.slice(2)-+q.slice(2)),
+      sdg:(x.sdg||[]).map(Number).filter(n=>n>=1 && n<=17).sort((p,q)=>p-q) }))
     .filter(x=>x.cos.length);
   return { topics, weeks, methods, assess };
 }
-function migPlanLines(c, use){
-  const { topics, weeks, methods, assess }=migPlanFacts(c);
-  if(!topics.length && !weeks.length && !methods.length && !assess.length) return [];
+/* extra: lines added at the end of the plan, such as the entries waiting to go into the Version 3 course. */
+function migPlanLines(c, use, nc, extra){
+  const { topics, weeks, methods, assess }=migPlanFacts(c, nc);
+  extra = extra || [];
+  if(!topics.length && !weeks.length && !methods.length && !assess.length && !extra.length) return [];
   const L=["THE COURSE PLAN — what the course teaches and how it assesses, from the course specifications, the course outline and the course's assessments. Where a topic names its related COs, use that link; match the weeks, and any topic without a link, by subject. "+use];
   if(topics.length){ L.push("Topics and planned contact hours:");
     topics.forEach(t=>L.push(`- ${t.name}${t.hrs? " — "+t.hrs+" hours" : ""}${t.cos.length? " — related COs: "+t.cos.join(", ") : ""}`)); }
@@ -6366,15 +6371,32 @@ function migPlanLines(c, use){
     weeks.forEach(w=>L.push(`Week ${w.n}: ${w.t||"—"}${w.m? " — assessed by: "+w.m : ""}`)); }
   if(methods.length) L.push("Assessment methods and their weights: "+methods.map(x=>x.name+(x.pct? " "+x.pct+"%" : "")).join("; ")+".");
   if(assess.length){ L.push("Assessments and the COs their questions measure:");
-    assess.forEach(x=>L.push(`- ${x.name}${x.type && x.type!==x.name? " ("+x.type+")" : ""}: ${x.cos.join(", ")}`)); }
+    assess.forEach(x=>L.push(`- ${x.name}${x.type && x.type!==x.name? " ("+x.type+")" : ""}: ${x.cos.join(", ")}${x.sdg.length? " — marked as evidence for SDG "+x.sdg.join(", SDG ") : ""}`)); }
+  if(extra.length) L.push(...extra);
   return L;
 }
+/* The plan the rewrite reads: the course the entries of "Add to the offering" go into — this offering
+   when embedded, else the Version 3 course once started — and, before that course exists, the entries
+   waiting to go into it. The CO numbers stay this record's. */
+function migRwPlanSource(c){
+  const m=migOf(c), tgt=migAddTarget(c), pc=tgt.course||c;
+  const waiting=tgt.course? [] : (m.adds||[]).filter(a=>c.cos.some(co=>co.id===a.coId));
+  const one=v=>String(v||"").replace(/\s+/g," ").trim(), wk=n=>n>=0? "Week "+(n+1) : "";
+  const g=a=>(a.goals||[]).length? ", marked as evidence for SDG "+a.goals.join(", SDG ") : "";
+  const extra=waiting.length? ["Added by the teacher for this offering (they go into the course when it starts):",
+    ...waiting.map(a=> a.kind==="assess"? `- ${one(a.name)} (${a.type}): ${a.coNo}${g(a)}${a.week>=0? " — assessed in "+wk(a.week) : ""}`
+      : a.kind==="item"? `- A new question in ${one(a.assessName)}: ${a.coNo}${g(a)}`
+      : `- ${wk(a.week)} content: ${one(a.text)}`)] : [];
+  return { pc, extra, waiting:waiting.length };
+}
 const MIG_PLAN_USE_CONVERT = "It serves two purposes. First, it is the evidence the strict WP rules need: whether the course already has an open-ended assessment of a CO (rule 4a) — necessary for WP, never enough on its own. Second, it keeps each Gap's possible enhancement realistic: build the enhancement on a topic or assessment the course plan already has where one fits, and where none fits, say that the course would need to add it. Beyond the WP check the course plan is not part of any CO's wording: never claim an EA, SDG or indicator because of it, and never change a statement or a level because of it. It never removes a gap either: where the plan has no topic for what a gap needs — most often an SDG — still record the gap, and build its enhancement on the nearest topic the course does teach, for example comparing design options by material use or energy where the course already sets a design task.";
-const MIG_PLAN_USE_REWRITE = "Like the teacher's note, it shows what the course actually covers. A rewrite may draw on the topics and assessments that belong to a CO — those linked to it, or else those that match its subject — also where the teacher gave no note, but for what the CO covers, not for its wording: the statement stays at the level of the topic and never lists the plan's sub-topics; where the note and the course plan differ, follow the note. Keep each rewrite teachable in the planned hours of its topics. In the Assessment field, name an assessment the course plan already lists, where one fits. For WP the course plan is the evidence rule 4a requires, exactly as in the conversion.";
+const MIG_PLAN_USE_REWRITE = "Like the teacher's note, it shows what the course actually teaches and assesses. A rewrite may draw on the topics and assessments that belong to a CO — those linked to it, or else those that match its subject — also where the teacher gave no note. Where the course plan shows students doing the work a gap needs — for an [SDG] gap, for example, a week's content or a task comparing material use, energy or emissions, or an assessment marked as evidence for the goal — rewrite the statement so that it names that work: the plan shows that the course does it, and the new wording is what carries the claim. The plan never carries a claim on its own: never claim a goal, WK, EA or indicator because of the plan while the statement stays as it was. Name the work in the subject's own terms, at the level of the topic: never copy the plan's wording into the statement or list its sub-topics. Where the note and the course plan differ, follow the note. Keep each rewrite teachable in the planned hours of its topics. In the Assessment field, name an assessment the course plan already lists, where one fits. For WP the course plan is the evidence rule 4a requires, exactly as in the conversion.";
 /* Under step 1 of the conversion and in the rewrite panel: what the prompt takes from the course plan. */
-function migPlanStatusHtml(c, what){
+function migPlanStatusHtml(c, what, src){
   what = what || "The prompt";
-  const { topics, weeks, methods, assess }=migPlanFacts(c);
+  const pc=(src&&src.pc)||c, { topics, weeks, methods, assess }=migPlanFacts(pc, c);
+  const from = (pc!==c? ` The course plan is read from ${esc(migAddTarget(c).label)}, where the added entries went.` : "")
+    + (src&&src.waiting? ` It also lists the ${src.waiting} entr${src.waiting===1?"y":"ies"} waiting to go into the Version 3 course.` : "");
   const doc=(k,t)=>`<a href="#" onclick="showDoc('${k}');showTab('docs');return false">${t}</a>`;
   const tagged=topics.filter(t=>t.cos.length).length, parts=[];
   if(topics.length) parts.push(`the topics and planned hours of the ${doc("spec","Course Specifications")} (4.1: ${topics.length} topic${topics.length===1?"":"s"}${tagged? ", "+tagged+" linked to COs" : ""})`);
@@ -6387,7 +6409,7 @@ function migPlanStatusHtml(c, what){
     ? `${what} includes ${list}, so that the AI's suggestions stay with what the course teaches.`
       + (topics.length && !tagged? " Tick each topic's related COs in the T&amp;L Section's topic-wise plan, and the AI can link topics to COs directly." : "")
     : `${what} can include the topics of the ${doc("spec","Course Specifications")} (4.1) and the week-wise plan and assessment methods of the ${doc("outline","Course Outline")} (§16, §15). None are filled yet; once they are, the AI's suggestions stay with what the course teaches.`;
-  return `<p style="font-size:11.5px;margin:0 0 6px;color:var(--muted);line-height:1.45">${body}${wpNote}</p>`;
+  return `<p style="font-size:11.5px;margin:0 0 6px;color:var(--muted);line-height:1.45">${body}${from}${wpNote}</p>`;
 }
 /* The conversion comes as two prompts, so that one chat can convert several courses. The PROGRAM
    prompt holds what every course of the program shares — the knowledge base, the indicator set, the
@@ -6509,7 +6531,7 @@ function migRewriteInstrText(c){
   L.push("");
   L.push(`The conversion proposed each CO's Version 3 claim from its existing wording only, and recorded an ALIGNMENT GAP wherever that wording falls short of what its indicator calls for. For some COs the teacher has now chosen, CO by CO, to have the wording rewritten to close their gaps; those COs come in a block that begins "${MIG_RW_HEAD}". Propose; do not decide. The teacher reviews every line and may amend it.`);
   L.push("");
-  L.push("WHAT YOU ARE PRODUCING — read this before the rules. For each CO listed in the block, a rewritten statement and the Version 3 claim its NEW wording supports, or the CO unchanged where no honest rewrite exists. A rewrite is a commitment, not a relabelling: whatever the new wording claims, the teacher must teach and assess this semester, and the software audits that evidence afterwards, question by question. So every rewrite states, in its Assessment field, the assessment task the teacher must set to show that students achieve the new claim. Write only what the teacher's note, the course plan where one is given, the CO's own subject matter and the gap's suggested enhancement support; never invent a topic, task or requirement the course does not have. A CO returned unchanged, with its gap, is a legitimate answer.");
+  L.push("WHAT YOU ARE PRODUCING — read this before the rules. For each CO listed in the block, a rewritten statement and the Version 3 claim its NEW wording supports, or the CO unchanged where no honest rewrite exists. A rewrite is a commitment, not a relabelling: whatever the new wording claims, the teacher must teach and assess this semester, and the software audits that evidence afterwards, question by question. So every rewrite states, in its Assessment field, the assessment task the teacher must set to show that students achieve the new claim. Write only what the teacher's note, the course plan where one is given, the CO's own subject matter and the gap's suggested enhancement support; never invent a topic, task or requirement the course does not have. A CO returned unchanged, with its gap, is a legitimate answer — but where the teacher's note or the course plan shows students doing the work a gap needs, an honest rewrite exists: write it.");
   L.push("");
   L.push(`HOW EACH REWRITE IS GIVEN — every block that begins "${MIG_RW_HEAD}" holds:`);
   L.push("- COURSE and INDICATOR SET, as in a course block.");
@@ -6528,7 +6550,7 @@ function migRewriteInstrText(c){
   L.push("R5. ASSESSMENT. Every rewritten line names, in the Assessment field, the assessment task the teacher must set to show that students achieve the new claim — concrete enough to write an examination question or assignment brief from: what students are given and what they must produce. This is where the particulars of the teacher's note go. Use an assessment the course plan already lists, where one fits. Where the teacher's note contradicts a rewrite, or a rewrite would need a topic the course does not cover, do not rewrite: return the current proposal unchanged, with Closes: — and Assessment: —, give the reason in the Reason field, and say in the Plan field what would close its gaps (rule R10).");
   L.push("R6. A [Record-conflict] gap records Version 2.2 claims the conversion dropped or trimmed, or an inherited attribute that conflicts with Version 3. A rewrite may restore a dropped WP only where the new level is C4 or above, the course already has an open-ended assessment of the CO, and the cap in rule 4a still holds; otherwise return the CO unchanged so that the teacher can confirm the record. Never remove an inherited attribute yourself.");
   L.push("R7. A partial fix is allowed. Closes lists the gap types the rewrite closes; the Gap field states what is left, with its type label, or —.");
-  L.push("R8. An [SDG] gap is closed only by wording that makes the goal part of what students do and are assessed on — for example comparing energy use, emissions or recyclability — never by naming the goal alone. Use the goal the gap or the teacher's note names; it is then claimed (D) under rule 7.");
+  L.push("R8. An [SDG] gap is closed only by wording that makes the goal part of what students do and are assessed on — for example comparing energy use, emissions or recyclability — never by naming the goal alone. Use the goal the gap or the teacher's note names; it is then claimed (D) under rule 7. Where the teacher's note or the course plan shows that students do this work, write it into the statement: that is the case this step is for. A statement left as it was keeps SDG: — and its [SDG] gap, whatever the course plan shows.");
   L.push("R9. An [Evidence] gap is not closed by a rewrite: WP needs the outline's P claim and an open-ended assessment that the course already has, and new wording supplies neither. Leave [Evidence] in the Gap, and say in the Plan field which open-ended assessment to set in this offering, so that the evidence exists; under the strict WP rules the WP itself can be claimed only once the outline also claims the P, at its next revision. A rewrite may still close the CO's other gaps.");
   L.push("R10. PLAN. For every gap still open on a line — whether the CO was rewritten in part or returned unchanged — the Plan field gives one concrete step per gap that the teacher takes in THIS offering to close it, each step beginning with its gap label: what to teach, what assessment to set and what students would produce, or which claim to confirm or drop. The gap must be closed this semester, so every step fits the coming offering's teaching and assessment. Build each step on the teacher's note and the course plan, or on the CO's own subject where there is neither; where a step needs a topic the course does not cover, say that it has to be added to this offering's plan. Keep each step to one sentence in plain words. A line with no gap left has Plan: —.");
   L.push("");
@@ -6553,6 +6575,7 @@ function migRewriteInstrText(c){
   L.push("- Every line with a gap still open has a Plan with one concrete step per open gap for THIS offering, each beginning with its label; a line with no gap left has Plan: —.");
   L.push("- Every proposed PO has a PI, and the rule 6c comparison is done for each PI.");
   L.push("- An SDG on a rewritten line is plainly entailed by what students do in the new wording, never added by name alone.");
+  L.push("- A line whose statement is unchanged keeps the current proposal's claims exactly, with Closes: —; no goal or attribute is added because of the course plan alone.");
   L.push("- No Reason or Gap cites a rule number or mentions a committee.");
   L.push("");
   L.push(MIG_PLAIN_NOTE);
@@ -6584,8 +6607,8 @@ function migRewriteInstrText(c){
 }
 /* One course's ticked COs, for a chat that holds the program prompt and the rewrite instructions. */
 function migRewriteBlockText(c){
-  const T=migRewriteTargets(c);
-  const OL=migPlanLines(c, "Use it only as the rewrite instructions say.");
+  const T=migRewriteTargets(c), src=migRwPlanSource(c);
+  const OL=migPlanLines(src.pc, "Use it only as the rewrite instructions say.", c, src.extra);
   const L=[];
   L.push(`${MIG_RW_HEAD} — apply the instructions given above in this chat, the rewrite instructions included, to this course alone. Nothing from any earlier course in this chat carries over.`);
   L.push("");
@@ -6949,7 +6972,8 @@ function migRefereeFlags(c, co){
      and assess the new claim, so it must name that task; the PO moves only for [PO-alignment], and
      the level only for [Foundational] or [Bloom] — judged against the conversion's proposal (.pre),
      so a level the C3 policy already raised is not counted again. */
-  if(r.rwDeclined && gt.length && !r.rwPlan) f.push({sev:"info", text:"Not rewritten, and the reply did not say how to close the gap in this offering. Tick the CO again to ask for the steps."});
+  if(r.rwDeclined && r.rwClaimOnly) f.push({sev:"warn", text:`Not rewritten: the reply claimed ${esc(r.rwClaimOnly)} but kept the statement as it was, so the claim was not taken. The CO is still ticked in the rewrite panel: copy the rewrite prompt again.`});
+  else if(r.rwDeclined && gt.length && !r.rwPlan) f.push({sev:"info", text:"Not rewritten, and the reply did not say how to close the gap in this offering. Tick the CO again to ask for the steps."});
   const pre = r.rewritten? (r.pre||{}) : null, preTypes = pre? migGapTypes(pre.gap) : [];
   if(pre){
     const same=(a,b)=>JSON.stringify((a||[]).slice().sort())===JSON.stringify((b||[]).slice().sort());
@@ -7017,7 +7041,15 @@ function migEditToggle(coId){ window._migEdit = (window._migEdit===coId)? null :
 /* ===== The opt-in rewrite panel =====
    A row keeps the conversion's proposal in .pre once rewritten, so ↺ Undo restores it exactly; .rw
    holds the teacher's choice and note, which survive undo and a fresh conversion proposal. */
-const MIG_RW_STATE = ["pre","rewritten","closes","assessedBy","rwDeclined","rwPlan"];
+const MIG_RW_STATE = ["pre","rewritten","closes","assessedBy","rwDeclined","rwPlan","rwClaimOnly"];
+/* The goals and attributes a reply claims beyond the current proposal. A reply that keeps the
+   statement but adds one has claimed it from the course plan alone, which the rules do not allow. */
+function migClaimsAdded(cur, p){
+  const out=[];
+  [["wk","WK"],["wp","WP"],["ea","EA"],["sdg","SDG "]].forEach(([k,lab])=>
+    (p[k]||[]).filter(n=>(cur[k]||[]).indexOf(n)<0).forEach(n=>out.push(lab+n)));
+  return out;
+}
 const MIG_RW_SNAP  = ["statement","po","lvl","wk","wk9","wp","ea","pi","sdg","gap","reason","basis"];
 function migRwToggle(){ window._migRwOpen = !window._migRwOpen; renderCOs(); }
 function migRwSet(coId, field, val){
@@ -7033,7 +7065,7 @@ function migReadRewrites(){
   if(dups.length){ alert(migDupMsg(dups)); return; }
   if(!Object.keys(rows).length){ alert(migNoLinesMsg("rewrite prompt")); return; }
   const m=migOf(c), norm=s=>String(s||"").replace(/\s+/g," ").trim().toLowerCase();
-  let done=0, kept=0, skipped=0;
+  let done=0, kept=0, skipped=0, again=0;
   const missing=c.cos.map((co,i)=>{ const r=m.rows[co.id]; return r && r.rw && r.rw.want && !rows[co.id]? "CO"+(i+1) : null; }).filter(Boolean);
   c.cos.forEach(co=>{
     const p=rows[co.id]; if(!p) return;
@@ -7041,15 +7073,19 @@ function migReadRewrites(){
     if(!r || !(r.rw && r.rw.want)){ skipped++; return; }       // only the COs the teacher ticked
     r.rw.want=false;                                              // answered; tick it again to try once more
     if(!migGapTypes(p.closes).length && norm(p.statement)===norm(r.statement||co.statement)){
-      r.rwDeclined = p.reason || "Returned unchanged."; if(p.plan) r.rwPlan=p.plan; else delete r.rwPlan; kept++; return; }
+      r.rwDeclined = p.reason || "Returned unchanged."; if(p.plan) r.rwPlan=p.plan; else delete r.rwPlan;
+      /* A claim added with the wording unchanged: keep the proposal, say why, and leave the CO ticked for another try. */
+      const added=migClaimsAdded(r, p);
+      if(added.length){ r.rwClaimOnly=added.join(", "); r.rw.want=true; again++; } else delete r.rwClaimOnly;
+      kept++; return; }
     if(!r.pre){ r.pre={}; MIG_RW_SNAP.forEach(k=>{ if(r[k]!==undefined) r.pre[k]=JSON.parse(JSON.stringify(r[k])); }); }
     Object.assign(r, { statement:p.statement, po:p.po.length? p.po : (r.po||[]), lvl:p.lvl||r.lvl, wk:p.wk, wk9:p.wk.indexOf(9)>=0,
       wp:p.wp, ea:p.ea, pi:p.pi, sdg:p.sdg, gap:p.gap, reason:p.reason, basis:p.basis, closes:p.closes, assessedBy:p.assessedBy, rewritten:true });
     if(p.plan) r.rwPlan=p.plan; else delete r.rwPlan;
-    delete r.rwDeclined; done++;
+    delete r.rwDeclined; delete r.rwClaimOnly; done++;
   });
   save(); renderCOs();
-  toast(`${done} CO${done===1?"":"s"} rewritten`+(kept? `, ${kept} left unchanged`:"")+(skipped? ` (${skipped} line${skipped===1?"":"s"} for unticked COs ignored)`:"")+" — review the flags"+(layout==="blocks"? ". The AI did not use the one-line format, so check each statement" : "")+(layout==="joined"? ". The reply's line breaks were lost, so OCM separated the COs" : ""));
+  toast(`${done} CO${done===1?"":"s"} rewritten`+(kept? `, ${kept} left unchanged`:"")+(again? ` (${again} added a claim without new wording, and stay${again===1?"s":""} ticked for another try)` : "")+(skipped? ` (${skipped} line${skipped===1?"":"s"} for unticked COs ignored)`:"")+" — review the flags"+(layout==="blocks"? ". The AI did not use the one-line format, so check each statement" : "")+(layout==="joined"? ". The reply's line breaks were lost, so OCM separated the COs" : ""));
   if(missing.length) alert(migMissingMsg(missing, 0, true));
 }
 function migRwUndo(coId){
@@ -7364,6 +7400,9 @@ function migRewritePanel(c){
     const status = r.rewritten
       ? `<div style="color:var(--primary-dark)"><b>Rewritten</b> · closes ${esc(r.closes||"—")}</div><div style="color:var(--muted)">Assessed by: ${esc(r.assessedBy||"— not stated")}</div>
          <button class="btn secondary small" style="margin-top:4px" onclick="migRwUndo('${co.id}')">↺ Undo rewrite</button>`
+      : r.rwDeclined && r.rwClaimOnly
+      ? `<div style="color:#a86a00"><b>Not rewritten:</b> the reply claimed ${esc(r.rwClaimOnly)} but kept the statement as it was. A claim needs wording that names it, so the conversion's proposal is kept. The CO is still ticked: copy the rewrite prompt again${rw.note? "" : ", and a note on what students do helps"}.</div>
+         <div style="color:var(--muted);margin-top:3px">The reply's reason: ${esc(r.rwDeclined)}</div>`
       : r.rwDeclined? `<div style="color:var(--muted)"><b>Not rewritten:</b> ${esc(r.rwDeclined)}</div>` : "";
     const planHtml = r.rwPlan? `<div style="color:#7a4b00;margin-top:4px"><b>To close it this offering</b> ${migGapHtml(r.rwPlan)}</div>` : "";
     return `<tr>
@@ -7375,7 +7414,7 @@ function migRewritePanel(c){
   return `<div class="no-print" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">${head}
     <p class="hint" style="margin:6px 0">The conversion proposed only what each CO's present wording supports. Here you can choose to have a CO <b>reworded so that it closes its gap</b> — which commits you to teach and assess the new claim this semester, so every rewrite says how it will be assessed. Nothing is rewritten unless you tick it. A note on <b>what the course actually does</b> for the CO keeps the AI from inventing; without one it may use only the enhancement the gap already suggests. A useful note says what students are given and what they have to produce — for example, <i>“students are given a shaft's bending loads and limits on stress, deflection and mass, and choose its diameters”</i>. Describe the task as you set it, details and all: the rewrite keeps the CO general and puts those details into how it will be assessed. A note such as <i>“covered in detail in class”</i> gives the AI nothing to work with. Each box shows an example suited to that CO's gap. A level changes only for a [Bloom] gap that your note supports. Where a CO cannot honestly be rewritten, or a gap stays open, the AI says what to change in this offering's teaching and assessment to close it.</p>
     <p style="font-size:11.5px;margin:0 0 6px;color:var(--muted);line-height:1.45">Use the chat that holds the <b>program prompt</b> — the one where you converted the course. Paste the <b>rewrite instructions</b> there once; then, for each course, tick its COs here and paste its <b>rewrite prompt</b>. In a new chat, paste the program prompt first.</p>
-    ${migPlanStatusHtml(c, "The rewrite prompt")}
+    ${migPlanStatusHtml(c, "The rewrite prompt", migRwPlanSource(c))}
     <div class="tbl-wrap"><table class="tbl" style="font-size:12.5px">
       <thead><tr><th>CO</th><th>Gap</th><th>Rewrite</th><th>What the course actually does for this CO <span style="font-weight:400;color:var(--muted)">(optional)</span></th><th>Result</th></tr></thead>
       <tbody>${rowsHtml}</tbody></table></div>
