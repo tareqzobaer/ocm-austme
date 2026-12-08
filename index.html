@@ -108,7 +108,10 @@ table.tbl tr:nth-child(even) td{background:#fafcfd}
 .print-only{display:none}
 .item-row input,.item-row select{padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:13.5px;font-family:inherit;width:100%}
 .icon-btn{background:none;border:none;color:var(--danger);font-size:17px;cursor:pointer;padding:2px}
-.report-sheet{background:#fff;padding:34px 40px;border-radius:var(--radius);box-shadow:var(--shadow);font-size:13.5px}
+/* Arial, not the page's Segoe UI: the File Manager's PDF converter has no Segoe UI and sets the
+   document in Arial, whose wider letters wrap lines sooner. Laying the sheet (and so the page guide)
+   out in the same font keeps the guide's page ends where the saved PDF puts them. */
+.report-sheet{background:#fff;padding:34px 40px;border-radius:var(--radius);box-shadow:var(--shadow);font-size:13.5px;font-family:Arial,"Liberation Sans",Helvetica,sans-serif}
 .report-sheet h1{font-size:20px;text-align:center;color:var(--primary-dark)}
 .report-sheet h2{font-size:15px;margin:20px 0 8px;color:var(--primary-dark);border-bottom:2px solid var(--primary);padding-bottom:3px}
 .report-sheet .rpt-head{text-align:center;margin-bottom:6px;color:var(--muted);font-size:13px}
@@ -9111,7 +9114,7 @@ function exportDocWord(){
      and the wrapper below. Without this the file opens portrait whatever the CSS says. */
   const css='@page WordSection1{ size:'+(land? "29.7cm 21.0cm":"21.0cm 29.7cm")+'; mso-page-orientation:'+(land?"landscape":"portrait")+'; margin:1.0cm 1.0cm 1.0cm 1.0cm; }'
     + 'div.WordSection1{ page:WordSection1; }'
-    + 'body{font-family:"Segoe UI",Arial,sans-serif;font-size:11pt;color:#1c2b28}'
+    + 'body{font-family:Arial,sans-serif;font-size:11pt;color:#1c2b28}'
     + 'table{border-collapse:collapse;width:100%} th,td{border:1px solid #999;padding:4px 6px;font-size:9.5pt;vertical-align:top;text-align:left}'
     + 'body{margin:0}'
     /* A physical width, not 100%: Word and LibreOffice resolve a percentage against a box
