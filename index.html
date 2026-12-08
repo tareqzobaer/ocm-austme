@@ -9215,9 +9215,13 @@ function buildPageClone(key, c, land, pageH, pageW){
   host.style.cssText = `height:${pageH}px;width:${pageW}px;column-width:${pageW}px`;
   host.innerHTML = docsRegistry()[key][1](c);
   applyDocSpace(host, key, c, false);       // indexes the ORIGINAL blocks, exactly as the live sheet and the export do
-  host.querySelectorAll("textarea").forEach(t=>{ const d=document.createElement("div"); d.textContent=t.value||t.textContent||""; d.setAttribute("style","white-space:pre-wrap"); t.replaceWith(d); });
-  host.querySelectorAll("input").forEach(i=>{ const sp=document.createElement("span"); sp.textContent=frozenInputText(i); i.replaceWith(sp); });
-  host.querySelectorAll("select").forEach(se=>{ const sp=document.createElement("span"); sp.textContent=(se.selectedOptions[0]&&se.selectedOptions[0].textContent)||""; se.replaceWith(sp); });
+  /* A text box can itself be a block (the Version 3 Course Outline's rationale, objectives, §15 and §16
+     boxes sit straight under their headings): its frozen copy keeps the block index, or the copy would
+     have one block fewer than the live sheet and no line would be drawn. */
+  const freeze = (el, rep) => { if(el.dataset.bi !== undefined) rep.dataset.bi = el.dataset.bi; el.replaceWith(rep); };
+  host.querySelectorAll("textarea").forEach(t=>{ const d=document.createElement("div"); d.textContent=t.value||t.textContent||""; d.setAttribute("style","white-space:pre-wrap"); freeze(t, d); });
+  host.querySelectorAll("input").forEach(i=>{ const sp=document.createElement("span"); sp.textContent=frozenInputText(i); freeze(i, sp); });
+  host.querySelectorAll("select").forEach(se=>{ const sp=document.createElement("span"); sp.textContent=(se.selectedOptions[0]&&se.selectedOptions[0].textContent)||""; freeze(se, sp); });
   host.querySelectorAll(".no-print").forEach(n=>{ n.style.display = "none"; });   // hidden, not deleted, so its blocks still pair up with the live sheet's
   markKeepWithNext(host);
   document.body.appendChild(host);
