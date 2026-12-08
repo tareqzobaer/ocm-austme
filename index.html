@@ -515,6 +515,14 @@ function piCitedWKs(txt){
   return [...out].filter(k=>k>=1 && k<=9).sort((a,b)=>a-b);
 }
 function fwV3(c){ return !!(c && c.aust && c.aust.fw === "v3"); }
+/* A Course Outline section's number in the layout course c prints: the Version 2.2 template, or the
+   Version 3 unified one (docOutlineV3), where the K/P/A table is §13b, the course plan §14 and the
+   learning materials §16. */
+function olSec(c, k){
+  const v3 = fwV3(c);
+  return ({ copo: v3? "§13a" : "§13", kpa: v3? "§13b" : "§14", methods: "§15", weeks: v3? "§14" : "§16",
+            refs: v3? "§16" : "§17", learnRes: v3? "§16" : "17.3" })[k];
+}
 function poInfo(c, n){ return fwV3(c)? PO_INFO_V3[n] : PO_INFO[n]; }
 const PO_PI_ME_T1 = {
  1:[
@@ -773,8 +781,14 @@ function ensureAust(c){
   c.aust = c.aust || {};
   const a = c.aust;
   a.outline = Object.assign({level:"",faculty:inst().faculty||"Engineering",dept:inst().dept||"",programme:"",synopsis:"",type:"Core",prereq:"",room:"",phone:"",email:"",consult:"",refsReq:"",refsRec:"",prepared:"",checked:"",approved:""}, a.outline||{});
+  /* Fields of the Version 3 unified template only (docOutlineV3): the teacher's designation, §9 contact
+     hours, §10 total marks, §11 rationale, §12 objectives (one per line), §15 assessment strategy and
+     make-up procedures, §16 "Others". Kept on a Version 2.2 course too, so a conversion carries them. */
+  ["designation","contactHours","totalMarks","rationale","objectives","assessStrategy","makeup","refsOther"].forEach(k=>{ if(a.outline[k]===undefined) a.outline[k] = ""; });
   if(!Array.isArray(a.outline.weeks) || a.outline.weeks.length!==14)
     a.outline.weeks = Array.from({length:14},(_,i)=>(a.outline.weeks&&a.outline.weeks[i])||{t:"",m:""});
+  /* teach: the week's teaching-learning strategy, as written; cos: the ids of its COs (Version 3 §14 course plan) */
+  a.outline.weeks.forEach(w=>{ if(w.teach===undefined) w.teach = ""; if(!Array.isArray(w.cos)) w.cos = []; });
   if(!Array.isArray(a.outline.methods)){   // Outline §15 is a standalone user-managed table — seeded once from the assessments-derived shares (the previous display)
     const totM = c.assessments.reduce((s,y)=>s+y.items.reduce((t,it)=>t+(parseFloat(it.max)||0),0),0);
     a.outline.methods = c.assessments.map(x=>{
@@ -2034,12 +2048,12 @@ function itemAttrMatrix(c, a){
     return `<tr>
       <td style="white-space:nowrap"><b>${esc(it.label)}</b> <span style="color:var(--muted);font-size:11px">${coLabel(c,it.coId)} · ${esc(it.level||"")}</span>${itemWpExpected(it)&&!(it.wp||[]).length? ' <span class="badge amber" style="font-size:10px" title="C4+ item without complex-problem tags">!</span>':''}</td>
       ${cells(it,'wp',dw)}${cells(it,'ea',de)}
-    </tr>${beyond.length? `<tr><td></td><td colspan="${dw.max+de.max}" style="font-size:11px;color:var(--warn);text-align:left;padding:2px 8px">⚠ ${beyond.join(", ")} not declared for ${coLabel(c,it.coId)} in §14 — tick it there too, or reconsider.</td></tr>`:""}`;
+    </tr>${beyond.length? `<tr><td></td><td colspan="${dw.max+de.max}" style="font-size:11px;color:var(--warn);text-align:left;padding:2px 8px">⚠ ${beyond.join(", ")} not declared for ${coLabel(c,it.coId)} in ${olSec(c,"kpa")} — tick it there too, or reconsider.</td></tr>`:""}`;
   }).join("");
   return `
       <div style="border:1px dashed var(--border);border-radius:10px;padding:6px 12px;margin-top:8px">
         <p class="cqi-fold" style="margin:0 0 6px;font-weight:700;font-size:12.5px;color:var(--primary-dark)" onclick="foldClickM(event,'${fk}','assess')"><span class="fold-caret">&#9662;</span> Complex attributes (${dw.pre}/${de.pre}) per item</p>
-        <p class="hint" style="margin-bottom:6px">Tick which complex-problem (${dw.pre}) and complex-activity (${de.pre}) attributes each question actually exercises — the evidence behind the CO claims in §14. Cognitive C4+ items are expected to carry at least one ${dw.pre} attribute (amber ! until tagged). Hover a column for the official descriptor. Prints in the Specifications 5.1 blueprint.</p>
+        <p class="hint" style="margin-bottom:6px">Tick which complex-problem (${dw.pre}) and complex-activity (${de.pre}) attributes each question actually exercises — the evidence behind the CO claims in ${olSec(c,"kpa")}. Cognitive C4+ items are expected to carry at least one ${dw.pre} attribute (amber ! until tagged). Hover a column for the official descriptor. Prints in the Specifications 5.1 blueprint.</p>
         <div class="tbl-wrap"><table class="tbl">
           <thead><tr><th rowspan="2" style="min-width:120px">Item</th><th colspan="${dw.max}" style="text-align:center">${dw.pre}1–${dw.pre}${dw.max}</th><th colspan="${de.max}" style="text-align:center">${de.pre}1–${de.pre}${de.max}</th></tr>
           <tr>${Array.from({length:dw.max},(_,q)=>`<th class="map-cell" title="${esc(dw.tip(q+1))}">${dw.pre}${q+1}</th>`).join("")}${Array.from({length:de.max},(_,q)=>`<th class="map-cell" title="${esc(de.tip(q+1))}">${de.pre}${q+1}</th>`).join("")}</tr></thead>
@@ -2279,7 +2293,7 @@ function attrMapCard(c){
   if(!foldOpenM('attrMap')) return `
   <div class="card folded">
     <h2 class="cqi-fold" onclick="foldClickM(event,'attrMap','cos')"><span class="fold-caret">&#9656;</span> ${title}${gapBadge}</h2>
-    <p class="fold-sum">${tagged} of ${c.cos.length} CO(s) tagged — click to tick the ${D.wk.pre}/${D.wp.pre}/${D.ea.pre} attributes (prints as Course Outline §14).</p>
+    <p class="fold-sum">${tagged} of ${c.cos.length} CO(s) tagged — click to tick the ${D.wk.pre}/${D.wp.pre}/${D.ea.pre} attributes (prints as Course Outline ${olSec(c,"kpa")}).</p>
   </div>`;
   const cellRow = (co, g) => {
     const d = D[g];
@@ -2323,7 +2337,7 @@ function attrMapCard(c){
   <div class="card">
     <h2 class="cqi-fold" onclick="foldClickM(event,'attrMap','cos')"><span class="fold-caret">&#9662;</span> ${title}${gapBadge}</h2>
     <p class="hint">Tick, per CO, the ${v3? "Knowledge Profile (WK1–WK9), Complex Engineering Problem attributes (WP1–WP7) and Complex Engineering Activity attributes (EA1–EA5) of BAETE Version 3 — hover a chip for the official descriptor"
-      : "Knowledge Profile (K1–K8), Complex Problem Solving (P1–P7) and Complex Engineering Activities (A1–A5) of Version 2.2"}. Selections print in Course Outline §14 and appear in the CQI 3.8 table. Tag honestly: a knowledge-level CO legitimately has empty ${D.wp.pre}/${D.ea.pre} cells — the attributes must be visible in the assessment.</p>
+      : "Knowledge Profile (K1–K8), Complex Problem Solving (P1–P7) and Complex Engineering Activities (A1–A5) of Version 2.2"}. Selections print in Course Outline ${olSec(c,"kpa")} and appear in the CQI 3.8 table. Tag honestly: a knowledge-level CO legitimately has empty ${D.wp.pre}/${D.ea.pre} cells — the attributes must be visible in the assessment.</p>
     <div class="tbl-wrap"><table class="tbl">
       <thead>
         <tr><th rowspan="2" style="width:44px">CO</th>
@@ -2896,7 +2910,7 @@ function learnResCard(c){
   <div class="card">
     <h2 class="cqi-fold" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap" onclick="if(!event.target.closest('button')) toggleLearnRes()"><span class="fold-caret">${open? "&#9662;":"&#9656;"}</span> Learning Resources shared with students</h2>
     ${open? `
-    <p class="hint">A register of the materials you share with students to aid the T&L activities — class session slides, the LMS course site, companion sites (e.g., NotebookLM), interactive infographics, videos, rubrics and tip sheets. Choose the <b>Type</b> first — the Title box then suggests only the matching entries of the <b>T&L Resource Pool</b> (Data &amp; Backup); Type <b>Other</b> shows the full pool, and free-typed titles are always accepted. Picking a pool entry prefills a practical tip. Re-verify links each offering — the Verified column dims to an amber badge after six months. <b>Links only:</b> the LMS (or hosting site) remains where the material lives; this register records what exists and where. It is kept by ⟳ Duplicate for New Semester, prints as <b>Course Outline 17.3</b> when non-empty, is cited by the CQI AI prompts, Tick each resource's <b>Related COs</b> and it flows automatically into the Resources column of the Topic-wise T&L Plan below for every topic ticked with those COs (deselectable per topic there); further topic-specific resources can be added manually.</p>
+    <p class="hint">A register of the materials you share with students to aid the T&L activities — class session slides, the LMS course site, companion sites (e.g., NotebookLM), interactive infographics, videos, rubrics and tip sheets. Choose the <b>Type</b> first — the Title box then suggests only the matching entries of the <b>T&L Resource Pool</b> (Data &amp; Backup); Type <b>Other</b> shows the full pool, and free-typed titles are always accepted. Picking a pool entry prefills a practical tip. Re-verify links each offering — the Verified column dims to an amber badge after six months. <b>Links only:</b> the LMS (or hosting site) remains where the material lives; this register records what exists and where. It is kept by ⟳ Duplicate for New Semester, prints as <b>Course Outline ${olSec(c,"learnRes")}</b> when non-empty, is cited by the CQI AI prompts, Tick each resource's <b>Related COs</b> and it flows automatically into the Resources column of the Topic-wise T&L Plan below for every topic ticked with those COs (deselectable per topic there); further topic-specific resources can be added manually.</p>
     <div class="tbl-wrap"><table class="tbl">
       <thead><tr><th style="width:210px">Type</th><th style="width:180px">Title</th><th>Link / location</th><th style="width:95px">Related COs</th><th style="width:140px">Notes</th><th style="width:110px" title="Links rot — re-verify each offering">Verified</th><th class="no-print" style="width:54px;font-size:11px">Delete</th></tr></thead>
       <tbody>${rows || '<tr><td colspan="7" class="empty">No resources yet.</td></tr>'}</tbody>
@@ -2905,7 +2919,7 @@ function learnResCard(c){
       <button class="btn secondary small" onclick="addLearnRes()">+ Add Resource</button>
       <button class="btn secondary small" onclick="copyLmsResList()" title="Copies the whole register as a formatted list (titles, links, CO tags) for pasting into Google Classroom / Moodle / a course email">📋 Copy resource list (for LMS posting)</button>
     </div>`
-    : `<p class="hint" style="margin:0 0 4px">${n? n+" resource(s) registered — printed as Course Outline 17.3 and cited by the CQI prompts." : "None registered yet — expand to add the slides, LMS site, companion sites and other materials you share with students."}</p>`}
+    : `<p class="hint" style="margin:0 0 4px">${n? n+" resource(s) registered — printed in Course Outline "+olSec(c,"learnRes")+" and cited by the CQI prompts." : "None registered yet — expand to add the slides, LMS site, companion sites and other materials you share with students."}</p>`}
   </div>`;
 }
 function topicPlanCard(c){
@@ -3429,7 +3443,7 @@ function caSuggestions(c, d){
     const noEvE = (Array.isArray(d.co.ea)? d.co.ea:[]).filter(k=>!evE.has(k));
     const claims = [...noEvW.map(k=>dw.pre+k), ...noEvE.map(k=>de.pre+k)];
     if(claims.length)
-      s.push({t:`§14 claims ${claims.join(", ")} for this CO, but no assessment item carries ${claims.length>1? "them":"it"} — a claim without evidence: tag an item in the per-item matrix, or untick §14.`});
+      s.push({t:`${olSec(c,"kpa")} claims ${claims.join(", ")} for this CO, but no assessment item carries ${claims.length>1? "them":"it"} — a claim without evidence: tag an item in the per-item matrix, or untick ${olSec(c,"kpa")}.`});
   }
   if(d.exceeds.length)
     s.push({t:"Item(s) exceed the CO's declared level: "+d.exceeds.map(it=>`${it.aName} ${it.label} (${itemLevelTag(it,d.co)})`).join(", ")+" — reword/split the item(s), or raise the CO's level if the higher demand is intended."});
@@ -6298,8 +6312,8 @@ function wordActivities(paras){
    cell — name, then "Room:", "E-mail:", "Office Hours:" lines. Version 3 unified template (§6
    "Course Teacher/Instructor :"): one line, parts split by semicolons — "Dr. X, Assistant Professor,
    Department of …; Room: …; E-mail: …". A name is what comes before its first comma; a line that is
-   not a contact starts the next teacher only once the current one has a contact (so a designation
-   line under a name is passed over). */
+   not a contact starts the next teacher only once the current one has a contact; until then its
+   parts are read as the designation ("Assistant Professor") and department ("Department of …"). */
 function wordInstructors(B){
   const x = wordField(B, "(?:name\\s+of\\s+the\\s+)?(?:course\\s+)?(?:teacher\\s*\\/\\s*)?instructors?[^:：]*");
   if(!x) return [];
@@ -6314,9 +6328,13 @@ function wordInstructors(B){
       const m = /^([A-Za-z][A-Za-z .\-]{0,24}?)\s*[:：]\s*(.*)$/.exec(part);
       const k = m && KEY.find(([,re])=>re.test(m[1].trim()));
       if(k && k[0]!=="name"){ if(p && !p[k[0]] && m[2].trim()) p[k[0]] = m[2].trim(); return; }
-      const name = (k? m[2] : part).split(",")[0].trim();
-      if(!name) return;
-      if(!p || (k && p.name) || ["room","phone","email","consult"].some(f=>p[f])){ p = { name }; people.push(p); }
+      const bits = (k? m[2] : part).split(",").map(b=>b.trim()).filter(Boolean);
+      if(!bits.length) return;
+      if(!p || (k && p.name) || ["room","phone","email","consult"].some(f=>p[f])){ p = { name:bits.shift() }; people.push(p); }
+      bits.forEach(b=>{
+        if(/\bdep(?:ar)?t(?:ment)?\b/i.test(b)){ if(!p.dept) p.dept = b.replace(/^dep(?:ar)?t(?:ment)?\.?\s*(?:of\s+)?/i,"").trim(); }
+        else if(!p.designation && /professor|lecturer|instructor|teacher|engineer|fellow|head|chair/i.test(b)) p.designation = b;
+      });
     });
   });
   return people;
@@ -6337,6 +6355,21 @@ function wordReadOutline(B){
   const o = r.outline = { level: (lv && /year/i.test(lv.v))? lv.v.split("\n")[0] : (r.levelTerm || (lv? lv.v.split("\n")[0] : "")),
     faculty:f("faculty"), dept:f("department"), programme:f("program(?:me)?"), synopsis:"",
     type:f("type\\s+of\\s+(?:the\\s+)?course[^:：]*|course\\s+type[^:：]*"), prereq:f("pre-?\\s*requisites?[^:：]*"), refsReq:"", refsRec:"" };
+  /* Version 3 unified template only: §9 Contact Hours, §10 Total Marks, §11 Rationale and §12 Course
+     Objectives (a heading, then paragraphs), §15 1) Assessment Strategy and 3) Make-up Procedures. A
+     label may stand alone as a heading or carry its text after the colon; "1)" numbers are allowed. */
+  const block = (label, stop) => {
+    const re = new RegExp("^\\s*(?:\\d+(?:\\.\\d+)*[a-z]?[.)]?\\s*)?(?:"+label+")\\s*[:：]?\\s*([\\s\\S]*)$", "i");
+    const i = B.findIndex(b=>b.type==="p" && re.test(b.text)); if(i<0) return "";
+    return wordNA([wordUnbracket(re.exec(B[i].text)[1])].concat(wordParasAfter(B, i, stop)).filter(Boolean).join("\n"));
+  };
+  const nextSec = /^\s*(?:\d+[a-z]?[.)]?\s*)?(?:course\s+objectives?|rationale|mapping\s+of|course\s+plan|assessment\s+and\s+evaluation|learning\s+materials?)\b|^\s*part\s+[a-d]\s*$/i;
+  o.contactHours = f("contact\\s+hours?");
+  o.totalMarks = f("total\\s+marks");
+  o.rationale = block("rationale(?:\\s+of\\s+the\\s+course)?", nextSec);
+  o.objectives = block("course\\s+objectives?", nextSec);
+  o.assessStrategy = block("assessment\\s+strateg(?:y|ies)", /^\s*\d+[.)]\s|marks\s+distribution|^\s*part\s+[a-d]\s*$/i);
+  o.makeup = block("make[\\s-]*up(?:\\s+(?:procedures?|policy|examinations?|exams?))?", /^\s*\d+[.)]\s|^\s*part\s+[a-d]\s*$|learning\s+materials?/i);
   const sy = wordField(B, "(?:course\\s+)?synopsis[^:]*");
   if(sy) o.synopsis = [sy.v].concat(wordParasAfter(B, sy.i, new RegExp(WORD_NUM+"(?:type\\s+of\\s+(?:the\\s+)?course|pre-?\\s*requisite|name\\s+of\\s+the)", "i"))).filter(Boolean).join("\n");
   r.people = wordInstructors(B);
@@ -6356,7 +6389,12 @@ function wordReadOutline(B){
   if(md>=0){
     const txt = [wordUnbracket(B[md].text.replace(/^[^:：]*[:：]?/,""))].concat(wordParasAfter(B, md, /^\s*\d+\)|^\s*part\s+[a-z]\b|learning\s+materials?/i)).join("\n");
     const found = [];
-    txt.replace(/([A-Za-z][A-Za-z0-9 .&\/'’-]*?(?:\s*\([^)%]*\))?)\s*(?:[:—–]|\s-)\s*(\d+(?:\.\d+)?)\s*%/g, (m,name,pct)=>{ found.push({ name:name.replace(/\s+/g," ").trim(), pct }); return m; });
+    /* "a) Continuous Assessment (30%): …" and "b) Summative (70%): …" say which group each method is in */
+    txt.split("\n").forEach(line=>{
+      const g = /^\s*(?:[a-z0-9][.)]\s*)?(continuous|formative|in[\s-]*course|summative|semester[\s-]*end)\b/i.exec(line);
+      const kind = g? (/^(?:summative|semester)/i.test(g[1])? "sum" : "ca") : "";
+      line.replace(/([A-Za-z][A-Za-z0-9 .&\/'’-]*?(?:\s*\([^)%]*\))?)\s*(?:[:—–]|\s-)\s*(\d+(?:\.\d+)?)\s*%/g, (m,name,pct)=>{ const x = { name:name.replace(/\s+/g," ").trim(), pct }; if(kind) x.kind = kind; found.push(x); return m; });
+    });
     if(found.length){
       r.methods = found; r.methodsFromText = true;
       const sum = found.reduce((s,x)=>s+parseFloat(x.pct),0);
@@ -6375,27 +6413,26 @@ function wordReadOutline(B){
     if(cT>=0){
       r.weeks = []; r.plan = []; const over = [];
       ws.data.forEach(x=>{
-        const v = { t:wordParas(x,cT).join("\n"), m:wordParas(x,cM).join("\n") };
-        numsIn(wordCell(x,0).replace(/week/i,""), 30).forEach(w=>{ if(w<=14) r.weeks[w-1] = { t:v.t, m:v.m }; else over.push(w); });
+        const v = { t:wordParas(x,cT).join("\n"), m:wordParas(x,cM).join("\n"), teach:wordParas(x,cTL).join("\n"),
+                    nos:cCO>=0? numsIn(wordCell(x,cCO).replace(/\bCL?O\s*-?\s*(?=\d)/gi,""), 30) : [] };
+        numsIn(wordCell(x,0).replace(/week/i,""), 30).forEach(w=>{ if(w<=14) r.weeks[w-1] = { t:v.t, m:v.m, teach:v.teach, nos:v.nos.slice() }; else over.push(w); });
         if(cTL>=0 && cCO>=0) r.plan.push({ cos:numsIn(wordCell(x,cCO).replace(/\bCL?O\s*-?\s*(?=\d)/gi,""), 30), acts:wordActivities(wordParas(x,cTL)) });
       });
       if(over.length) r.notes.push(`The weekly plan has rows for week ${over.join(", ")}; OCM's plan has 14 weeks, so ${over.length>1? "they were" : "it was"} not read.`);
     }
   }
   /* Version 3 unified §16 "Learning Materials": 1) Recommended Readings → required textbooks;
-     2) Supplementary Readings and 3) Others → recommended references. */
+     2) Supplementary Readings → recommended references; 3) Others → others. */
   const lm = wordHeading(B, new RegExp(WORD_NUM+"learning\\s+materials?", "i"));
   if(lm>=0){
-    const sec = { req:[], rec:[] }; let cur = null;
+    const sec = { req:[], rec:[], other:[] }; let cur = null;
     wordParasAfter(B, lm, /^\s*(?:prepared|checked|approved)\b/i).forEach(l=>{
       const h = /^\s*\d+[.)]\s*(recommended|required|text\s*books?|supplementary|additional|references?|others?)\b[^:：]*[:：]?\s*(.*)$/i.exec(l);
-      if(h){ cur = /^(recommended|required|text)/i.test(h[1])? "req" : "rec"; const rest = wordNA(h[2]); if(rest) sec[cur].push(rest); return; }
+      if(h){ cur = /^(recommended|required|text)/i.test(h[1])? "req" : /^others?$/i.test(h[1])? "other" : "rec"; const rest = wordNA(h[2]); if(rest) sec[cur].push(rest); return; }
       if(cur) sec[cur].push(l);
     });
-    o.refsReq = wordNA(sec.req.join("\n")); o.refsRec = wordNA(sec.rec.join("\n"));
+    o.refsReq = wordNA(sec.req.join("\n")); o.refsRec = wordNA(sec.rec.join("\n")); o.refsOther = wordNA(sec.other.join("\n"));
   }
-  const notHere = [[/^\s*\d+[a-z]?\.?\s*rationale\b/i,"Rationale of the Course"],[/^\s*\d+[a-z]?\.?\s*course\s+objectives?\b/i,"Course Objectives"]].filter(([re])=>wordHeading(B,re)>=0).map(([,l])=>l);
-  if(notHere.length) r.notes.push(`Not read from the Course Outline: ${notHere.join(" and ")} — OCM's Course Outline has no place for ${notHere.length>1? "them" : "it"}.`);
   const rf = lm>=0? -1 : wordHeading(B, new RegExp(WORD_NUM+"(?:references?|text\\s*books?)\\b", "i"));
   if(rf>=0){
     const own = /[:：]\s*(.+)$/.exec(B[rf].text);
@@ -6405,6 +6442,14 @@ function wordReadOutline(B){
     const rec = wordField(B, "recommended[^:：]*");
     if(rec) o.refsRec = wordNA([rec.v].concat(wordParasAfter(B, rec.i, /^\s*(?:prepared|checked|approved)\b/i)).filter(Boolean).join("\n"));
   }
+  /* OCM says CO and PO: "CLO" and "PLO" in the text read become "CO" and "PO", and the notes say so. */
+  const coPo = s => String(s).replace(/\bCLO(?=\d|s?\b)/g, "CO").replace(/\bPLO(?=\d|s?\b)/g, "PO");
+  let renamed = false;
+  const fix = (x, k) => { if(x && x[k]){ const v = coPo(x[k]); if(v!==x[k]){ x[k] = v; renamed = true; } } };
+  ["synopsis","rationale","objectives","assessStrategy","makeup","refsReq","refsRec","refsOther"].forEach(k=>fix(o,k));
+  (r.weeks||[]).forEach(w=>["t","m","teach"].forEach(k=>fix(w,k)));
+  (r.methods||[]).forEach(m=>fix(m,"name"));
+  if(renamed) r.notes.push(`"CLO" and "PLO" in the text read from the Course Outline were changed to "CO" and "PO".`);
   return r;
 }
 /* Specification §2: each row's label decides its box; the section (B.2 preparation, or C. the
@@ -6520,10 +6565,10 @@ function wordCombine(files, cur){
     if(!acts.length) return;
     r.delivery = []; fromPlan.push(r.n); acts.forEach(x=>addAct(r, x));
   });
-  if(fromPlan.length) notes.push(`Delivery methods of CO${fromPlan.join(", CO")} come from the Course Outline's course plan: each week's teaching-learning strategy, under the CLOs that week lists.`);
+  if(fromPlan.length) notes.push(`Delivery methods of CO${fromPlan.join(", CO")} come from the Course Outline's course plan: each week's teaching-learning strategy, under the COs that week lists.`);
   if(matched.size) notes.push("Delivery methods matched to OCM's activity list: "+Array.from(matched).map(([a,b])=>`${a} → ${b}`).join("; ")+".");
   if(unknown.length) notes.push(`Delivery methods kept as written (not in OCM's activity list, so its activity suggestions and alignment checks do not know them): ${unknown.join(", ")}.`);
-  rows.forEach(r=>{ delete r.n; });
+  rows.forEach(r=>{ r.wordNo = r.n; delete r.n; });   // wordNo: the CO's number in the files, which the course plan's weeks use
   /* course information */
   const meta = { code:pick("code"), title:pick("title"), credit:(O && O.credit) || "", program:(O && O.outline.programme) || "",
                  inst:pick("inst"), sem:semOf(newer), cohort:"" };
@@ -6534,12 +6579,20 @@ function wordCombine(files, cur){
   if(O){
     ex.outline = O.outline; ex.people = O.people;
     const o = O.outline;
-    const have = [["level","level"],["faculty","faculty"],["dept","department"],["programme","programme"],["synopsis","synopsis"],["type","course type"],["prereq","prerequisites"]]
-      .filter(([k])=>o[k]).map(([,l])=>l).concat(O.people.length? ["teacher contacts"] : []);
-    if(have.length) filled.push("Course Outline §4–§11: "+have.join(", "));
-    if(O.methods && O.methods.length){ ex.methods = O.methods; filled.push(`Course Outline §15 assessment methods (${O.methods.length} rows${O.methodsFromText? ", from the Marks Distribution text" : ""})`); }
-    if(O.weeks && O.weeks.some(Boolean)){ ex.weeks = O.weeks; filled.push(`Course Outline §16 weekly plan (${O.weeks.filter(Boolean).length} weeks)`); }
-    if(o.refsReq || o.refsRec) filled.push("Course Outline §17 references");
+    const sec = k => olSec({ aust:{ fw } }, k), v3 = fw==="v3";   // numbered as in the file's own template
+    const have = [["level","level"],["faculty","faculty"],["dept","department"],["programme","programme"],["synopsis","synopsis"],["type","course type"],["prereq","prerequisites"],
+                  ["contactHours","contact hours"],["totalMarks","total marks"],["rationale","rationale"],["objectives","course objectives"]]
+      .filter(([k])=>o[k] || (k==="dept" && O.people.some(p=>p.dept))).map(([,l])=>l).concat(O.people.length? ["teacher contacts"] : []);
+    if(have.length) filled.push("Course Outline course information: "+have.join(", "));
+    if(O.methods && O.methods.length){ ex.methods = O.methods; filled.push(`Course Outline §15 ${v3? "marks distribution" : "assessment methods"} (${O.methods.length} rows${O.methodsFromText? ", from the Marks Distribution text" : ""})`); }
+    const s15 = [["assessStrategy","assessment strategy"],["makeup","make-up procedures"]].filter(([k])=>o[k]).map(([,l])=>l);
+    if(s15.length) filled.push("Course Outline §15 "+s15.join(" and "));
+    if(O.weeks && O.weeks.some(Boolean)){
+      ex.weeks = O.weeks;
+      const extra = [O.weeks.some(w=>w && w.teach)? "teaching-learning strategy" : "", O.weeks.some(w=>w && w.nos && w.nos.length)? "COs" : ""].filter(Boolean);
+      filled.push(`Course Outline ${sec("weeks")} ${v3? "course plan" : "weekly plan"} (${O.weeks.filter(Boolean).length} weeks${extra.length? ", with each week's "+extra.join(" and ") : ""})`);
+    }
+    if(o.refsReq || o.refsRec || o.refsOther) filled.push(`Course Outline ${sec("refs")} ${v3? "learning materials" : "references"}`);
   }
   const nd = rows.filter(r=>r.delivery && r.delivery.length).length;
   if(S && S.slt){ ex.slt = S.slt; filled.push(`Course Specification §2 SLT (${Object.keys(S.slt).length} entries)`); }
@@ -6634,12 +6687,19 @@ function v22ApplyWord(n, st){
   const key = s => String(s||"").toLowerCase().replace(/\b(?:dr|prof|professor|mr|mrs|ms|engr)\b\.?/g,"").replace(/[^a-z]/g,"");
   const names = String(n.instructor||"").split(/\s*(?:&|,|;|\band\b)\s*/i).map(key).filter(Boolean);
   const mine = (x.people || []).filter(p=>{ const k = key(p.name); return k && names.some(m=>m.includes(k) || k.includes(m)); });
-  ["room","phone","email","consult"].forEach(f=>{
+  ["room","phone","email","consult","designation"].forEach(f=>{
     const v = mine.map(p=>p[f]||"").filter((s,j,arr)=>s && arr.indexOf(s)===j).join("; ");
     if(v) o[f] = v;
   });
-  if(x.weeks) o.weeks = Array.from({length:14}, (_,i)=>x.weeks[i]? { t:x.weeks[i].t, m:x.weeks[i].m } : { t:"", m:"" });
-  if(x.methods) o.methods = x.methods.map(m=>({ name:m.name, pct:m.pct }));
+  /* the department, where the file gives it only in a teacher's line (the Version 3 template) */
+  if(!String((x.outline||{}).dept||"").trim()){ const d = (mine.find(p=>p.dept) || (x.people||[]).find(p=>p.dept) || {}).dept; if(d) o.dept = d; }
+  if(x.weeks){
+    /* a week's CO numbers are the files' own: the row that came from that CO, if still in the table, gives its CO */
+    const idOf = no => { const j = st.rows.findIndex(r=>r.wordNo===no); return j>=0 && n.cos[j]? n.cos[j].id : null; };
+    o.weeks = Array.from({length:14}, (_,i)=>{ const w = x.weeks[i];
+      return w? { t:w.t, m:w.m, teach:w.teach||"", cos:(w.nos||[]).map(idOf).filter(Boolean) } : { t:"", m:"", teach:"", cos:[] }; });
+  }
+  if(x.methods) o.methods = x.methods.map(m=>Object.assign({ name:m.name, pct:m.pct }, m.kind? { kind:m.kind } : {}));
   if(x.slt) Object.keys(x.slt).forEach(k=>{ a.spec.slt[k] = x.slt[k]; });
   if(x.topics){
     const keep = {}; a.spec.topics.forEach(t=>{ if(t.name) keep[t.name.toLowerCase()] = t; });
@@ -6958,9 +7018,9 @@ function migExampleLines(c){
 }
 /* The course plan both prompts may include: the topics of the Course Specifications (4.1) with their
    planned contact hours and the COs each is linked to (ticked in the T&L Section's topic-wise plan),
-   and the Course Outline's week-wise plan (§16) and assessment methods (§15). Only filled entries are
-   listed, and an empty plan adds nothing. Weeks are not linked to COs, so the AI matches them by
-   subject. A course built from an offering on the OBE Drive brings all of this with it, topic links
+   and the Course Outline's week-wise plan (§16; §14 in the Version 3 layout) and assessment methods
+   (§15). Only filled entries are listed, and an empty plan adds nothing. A week names its COs only
+   where the Version 3 course plan ticks them; otherwise the AI matches it by subject. A course built from an offering on the OBE Drive brings all of this with it, topic links
    included (its COs keep their ids); otherwise the teacher fills it in. The conversion uses the plan
    only to keep its suggested enhancements realistic; the rewrite step treats it as evidence of what
    the course does, after the teacher's note. */
@@ -6971,7 +7031,8 @@ function migPlanFacts(c, nc){
   const coNo=id=>{ const k=(((nc||c)&&(nc||c).cos)||[]).findIndex(co=>co.id===id); return k<0? null : "CO"+(k+1); };
   const topics=(sp.topics||[]).map(t=>({ name:String((t&&t.name)||"").split(/\r?\n/).map(one).filter(Boolean).join("; "),
     hrs:one(t&&t.planned), cos:((t&&t.cos)||[]).map(coNo).filter(Boolean) })).filter(t=>t.name);
-  const weeks=(o.weeks||[]).map((w,i)=>({ n:i+1, t:one(w&&w.t), m:one(w&&w.m) })).filter(w=>w.t||w.m);
+  const weeks=(o.weeks||[]).map((w,i)=>({ n:i+1, t:one(w&&w.t), m:one(w&&w.m),
+    cos:[...new Set(((w&&w.cos)||[]).map(coNo).filter(Boolean))].sort((p,q)=>+p.slice(2)-+q.slice(2)) })).filter(w=>w.t||w.m);
   const methods=(o.methods||[]).map(x=>({ name:one(x&&x.name), pct:one(x&&x.pct).replace(/\s*%$/,"") })).filter(x=>x.name);
   /* The course's assessments and the COs their questions measure: the evidence the strict WP rules need. */
   const assess=((c&&c.assessments)||[]).filter(x=>x && x.type!=="Class Performance" && x.type!=="Attendance")
@@ -6990,7 +7051,7 @@ function migPlanLines(c, use, nc, extra){
   if(topics.length){ L.push("Topics and planned contact hours:");
     topics.forEach(t=>L.push(`- ${t.name}${t.hrs? " — "+t.hrs+" hours" : ""}${t.cos.length? " — related COs: "+t.cos.join(", ") : ""}`)); }
   if(weeks.length){ L.push("Week-wise distribution of contents and assessment methods:");
-    weeks.forEach(w=>L.push(`Week ${w.n}: ${w.t||"—"}${w.m? " — assessed by: "+w.m : ""}`)); }
+    weeks.forEach(w=>L.push(`Week ${w.n}: ${w.t||"—"}${w.m? " — assessed by: "+w.m : ""}${w.cos.length? " — COs: "+w.cos.join(", ") : ""}`)); }
   if(methods.length) L.push("Assessment methods and their weights: "+methods.map(x=>x.name+(x.pct? " "+x.pct+"%" : "")).join("; ")+".");
   if(assess.length){ L.push("Assessments and the COs their questions measure:");
     assess.forEach(x=>L.push(`- ${x.name}${x.type && x.type!==x.name? " ("+x.type+")" : ""}: ${x.cos.join(", ")}${x.sdg.length? " — marked as evidence for SDG "+x.sdg.join(", SDG ") : ""}`)); }
@@ -7022,7 +7083,7 @@ function migPlanStatusHtml(c, what, src){
   const doc=(k,t)=>`<a href="#" onclick="showDoc('${k}');showTab('docs');return false">${t}</a>`;
   const tagged=topics.filter(t=>t.cos.length).length, parts=[];
   if(topics.length) parts.push(`the topics and planned hours of the ${doc("spec","Course Specifications")} (4.1: ${topics.length} topic${topics.length===1?"":"s"}${tagged? ", "+tagged+" linked to COs" : ""})`);
-  if(weeks.length) parts.push(`the week-wise plan of the ${doc("outline","Course Outline")} (§16: ${weeks.length} of 14 weeks)`);
+  if(weeks.length) parts.push(`the week-wise plan of the ${doc("outline","Course Outline")} (${olSec(pc,"weeks")}: ${weeks.length} of 14 weeks)`);
   if(methods.length) parts.push("the assessment methods (§15)");
   if(assess.length) parts.push(`the ${assess.length} assessment${assess.length===1?"":"s"} whose questions are tagged to COs (<a href="#" onclick="showTab('assess');return false">Assessments Section</a>)`);
   const wpNote = assess.length? "" : " No assessment questions are tagged to COs yet, so neither the AI nor OCM can tell which COs an open-ended assessment measures; under the strict WP rules, tag them before relying on any WP claim.";
@@ -7030,7 +7091,7 @@ function migPlanStatusHtml(c, what, src){
   const body = parts.length
     ? `${what} includes ${list}, so that the AI's suggestions stay with what the course teaches.`
       + (topics.length && !tagged? " Tick each topic's related COs in the T&amp;L Section's topic-wise plan, and the AI can link topics to COs directly." : "")
-    : `${what} can include the topics of the ${doc("spec","Course Specifications")} (4.1) and the week-wise plan and assessment methods of the ${doc("outline","Course Outline")} (§16, §15). None are filled yet; once they are, the AI's suggestions stay with what the course teaches.`;
+    : `${what} can include the topics of the ${doc("spec","Course Specifications")} (4.1) and the week-wise plan and assessment methods of the ${doc("outline","Course Outline")} (${olSec(pc,"weeks")}, §15). None are filled yet; once they are, the AI's suggestions stay with what the course teaches.`;
   return `<p style="font-size:11.5px;margin:0 0 6px;color:var(--muted);line-height:1.45">${body}${from}${wpNote}</p>`;
 }
 /* The conversion comes as two prompts, so that one chat can convert several courses. The PROGRAM
@@ -7973,7 +8034,7 @@ function migAddOpen(){
       what=`<div style="font-weight:600">Teaching of the goal, added to the week's content</div>
         <textarea class="di" data-k="${k}" data-f="text" rows="2" style="width:100%;box-sizing:border-box;font-size:12px;font-family:inherit;margin-top:3px">${esc(a.text)}</textarea>
         <div style="color:var(--muted);margin-top:2px">A short topic, like the week's other entries; the task itself goes in the assessment.</div>`;
-      place=`Course Outline §16, content of<br><select class="di" data-k="${k}" data-f="week" style="font-size:12px;max-width:230px;margin-top:3px">${migAddWeekOpts(plan, a.week, false)}</select>`;
+      place=`Course Outline ${olSec(plan,"weeks")}, content of<br><select class="di" data-k="${k}" data-f="week" style="font-size:12px;max-width:230px;margin-top:3px">${migAddWeekOpts(plan, a.week, false)}</select>`;
     }
     return `<tr><td style="vertical-align:top;text-align:center"><input type="checkbox" data-k="${k}" data-f="on" ${a.on?"checked":""}></td>
       <td style="vertical-align:top;white-space:nowrap"><b>${a.coNo}</b></td>
@@ -8033,12 +8094,13 @@ function migAddApply(course, adds){
   const relabel=(s,a,co)=>{ const now="CO"+(course.cos.indexOf(co)+1); return a.coNo && a.coNo!==now? String(s).replace(new RegExp("\\b"+a.coNo+"\\b","g"), now) : s; };
   const item=(co,label)=>({ id:uid(), label, max:10, coId:co.id, level:primeLevelName(co), mandatory:true, group:"" });
   const addTo=(field, w, s, sep)=>{ if(!w) return; const cur=String(w[field]||"").replace(/[\s;,]+$/,""); w[field]=cur? cur+sep+s : s; };
+  const tickCO=(w, co)=>{ if(w && Array.isArray(w.cos) && w.cos.indexOf(co.id)<0) w.cos.push(co.id); };   // the Version 3 course plan's CO column
   adds.forEach(a=>{
     const ids=a.coIds||[a.coId], co=course.cos.find(x=>ids.indexOf(x.id)>=0); if(!co){ skipped++; return; }
     if(a.kind==="assess"){
       const name=relabel(a.name, a, co);
       course.assessments.push({ id:uid(), name, type:a.type, weightPct:"", chooseK:"", sdg:(a.goals||[]).slice(), items:[item(co,"Q1")] });
-      if(a.week>=0) addTo("m", weeks[a.week], name, ", ");
+      if(a.week>=0){ addTo("m", weeks[a.week], name, ", "); tickCO(weeks[a.week], co); }
       n++;
     } else if(a.kind==="item"){
       const as=course.assessments.find(x=>x.id===a.assessId); if(!as){ skipped++; return; }
@@ -8048,6 +8110,7 @@ function migAddApply(course, adds){
     } else if(a.kind==="week"){
       if(!weeks[a.week]){ skipped++; return; }
       addTo("t", weeks[a.week], a.text, "; ");
+      tickCO(weeks[a.week], co);
       n++;
     }
   });
@@ -8407,9 +8470,9 @@ function cepGaps(c){
     const claimedW=(co.wp||[]), claimedE=(co.ea||[]);
     const missW=ev.wp.filter(k=>!claimedW.includes(k)), missE=ev.ea.filter(k=>!claimedE.includes(k));
     if(missW.length||missE.length) out.push({ key:"noclaim_"+co.id, sev:"amber", cat:"coverage", co:lbl,
-      title:`${lbl} is assessed on ${[...missW.map(k=>dw.pre+k),...missE.map(k=>de.pre+k)].join(", ")} but claims ${claimedW.length||claimedE.length? "only "+[...claimedW.map(k=>dw.pre+k),...claimedE.map(k=>de.pre+k)].join(", "):"none"} in §14`,
-      detail:`Evidence exists in: ${ev.where.join("; ")}. An accreditation reader sees the Course Outline §14 claim, not the item tags — so this coverage is currently invisible in the approved documents.`,
-      action:`Revise Course Outline §14 for the next offering to claim ${[...missW.map(k=>dw.pre+k),...missE.map(k=>de.pre+k)].join(", ")} on ${lbl}, evidenced by ${ev.where.join(", ")}; obtain approval through the departmental course-review process before the semester begins.` });
+      title:`${lbl} is assessed on ${[...missW.map(k=>dw.pre+k),...missE.map(k=>de.pre+k)].join(", ")} but claims ${claimedW.length||claimedE.length? "only "+[...claimedW.map(k=>dw.pre+k),...claimedE.map(k=>de.pre+k)].join(", "):"none"} in ${olSec(c,"kpa")}`,
+      detail:`Evidence exists in: ${ev.where.join("; ")}. An accreditation reader sees the Course Outline ${olSec(c,"kpa")} claim, not the item tags — so this coverage is currently invisible in the approved documents.`,
+      action:`Revise Course Outline ${olSec(c,"kpa")} for the next offering to claim ${[...missW.map(k=>dw.pre+k),...missE.map(k=>de.pre+k)].join(", ")} on ${lbl}, evidenced by ${ev.where.join(", ")}; obtain approval through the departmental course-review process before the semester begins.` });
     if(!claimedE.length && ev.ea.length && !((co.po||{})[cp]>0)) out.push({ key:"eahome_"+co.id, sev:"red", cat:"coverage", co:lbl,
       title:`${lbl} carries ${de.pre} (complex-activity) evidence but maps no PO${cp}`,
       detail:`Complex engineering activities are the domain of PO${cp} (${esc(poInfo(c,cp))}). Without a CO mapped to it, a ${de.pre} claim has no home in the CO–PO matrix.`,
@@ -8418,9 +8481,9 @@ function cepGaps(c){
   const oels = c.assessments.filter(a=>a.oel);
   const anyCEP = c.cos.some(co=>(co.wp||[]).length);
   if(oels.length && !anyCEP) out.push({ key:"oel_nocep", sev:"amber", cat:"coverage", co:"—",
-    title:`${oels.length} open-ended lab(s) but no CO claims any ${dw.pre} attribute in §14`,
-    detail:`Open-ended labs are among the strongest complex-engineering evidence a course can offer (${oels.map(a=>a.name||a.type).join("; ")}). With §14 silent, none of it is claimed.`,
-    action:`Map the ${dw.pre} attributes exercised by the open-ended labs onto the COs that own them in Course Outline §14 for the next offering, and archive the completed audit forms and rubrics as Annexure H evidence.` });
+    title:`${oels.length} open-ended lab(s) but no CO claims any ${dw.pre} attribute in ${olSec(c,"kpa")}`,
+    detail:`Open-ended labs are among the strongest complex-engineering evidence a course can offer (${oels.map(a=>a.name||a.type).join("; ")}). With ${olSec(c,"kpa")} silent, none of it is claimed.`,
+    action:`Map the ${dw.pre} attributes exercised by the open-ended labs onto the COs that own them in Course Outline ${olSec(c,"kpa")} for the next offering, and archive the completed audit forms and rubrics as Annexure H evidence.` });
   if(oels.length && !someoneMapsComm) out.push({ key:"oel_nocomm", sev:"grey", cat:"coverage", co:"—",
     title:`Open-ended labs run, but no CO maps PO${cp} — complex ACTIVITY coverage cannot be claimed`,
     detail:`The open-ended labs plausibly involve diverse resources, coordination and communication (${de.pre}1–${de.pre}${de.max}), but PO${cp} is outside this course's approved mapping, so no ${de.pre} claim is possible today.`,
@@ -8456,7 +8519,7 @@ function cepGaps(c){
       out.push({ key:"highorder_"+co.id, sev:"grey", cat:"coverage", co:"CO"+(i+1),
         title:`CO${i+1} is an ${co.bloom}-level outcome with no ${dw.pre} claim or evidence`,
         detail:`Analyse/Evaluate/Design outcomes usually exercise at least ${dw.pre}1 (in-depth, first-principles knowledge). This may be correct — not every higher-order outcome is a complex engineering problem — but it is worth a deliberate decision.`,
-        action:`Review whether CO${i+1} genuinely exercises complex-problem attributes; if so, claim them in §14 and tag the corresponding assessment items; if not, record why in the course file.` });
+        action:`Review whether CO${i+1} genuinely exercises complex-problem attributes; if so, claim them in ${olSec(c,"kpa")} and tag the corresponding assessment items; if not, record why in the course file.` });
   });
   return out;
 }
@@ -8484,7 +8547,7 @@ function gapNotice(c, cat){
     : `${g.length} complex-engineering coverage finding${g.length>1?"s":""}`;
   const why = cat==="wording"
     ? `A Course Outcome is approved wording, so OCM never edits it — but a revision taken to the Specialization Committee <b>now</b> costs far less than an action recorded next October.`
-    : `What the assessment items actually exercise does not match what the approved §14 claims.`;
+    : `What the assessment items actually exercise does not match what the approved ${olSec(c,"kpa")} claims.`;
   return `<div class="no-print" style="background:#fff8e6;border-left:3px solid var(--warn);padding:9px 12px;border-radius:6px;margin:0 0 12px">
     <p style="margin:0;font-size:12.5px"><b>⚠ ${what}.</b> ${why}
     <button class="btn secondary small" style="margin-left:6px" onclick="goCQI('cqiA0')">Review in CQI →</button></p></div>`;
@@ -8495,7 +8558,7 @@ function cqiGapsCard(c){
   if(!foldOpenM('cepGaps')) return `
   <div class="card folded">
     <h2 class="cqi-fold" onclick="foldClickM(event,'cepGaps','cqi')"><span class="fold-caret">&#9656;</span> Outcome Quality &amp; Coverage Gaps ${cqiWhen("during")} ${gaps.length? `<span class="badge amber">${gaps.length} finding(s)</span>`:'<span class="badge green">none</span>'}</h2>
-    <p class="fold-sum">${gaps.length? `${gaps.length} finding(s) — outcome wording and ${dw.pre}/${de.pre} coverage — click to review and add to the action plan.` : `CO wording is observable, and item-level ${dw.pre}/${de.pre} evidence matches the §14 claims.`}</p>
+    <p class="fold-sum">${gaps.length? `${gaps.length} finding(s) — outcome wording and ${dw.pre}/${de.pre} coverage — click to review and add to the action plan.` : `CO wording is observable, and item-level ${dw.pre}/${de.pre} evidence matches the ${olSec(c,"kpa")} claims.`}</p>
   </div>`;
   const rowsOf = list => list.map(g=>`
     <tr>
@@ -8513,13 +8576,13 @@ function cqiGapsCard(c){
       <thead><tr><th style="width:60px">Where</th><th>Finding &amp; proposed action</th><th class="no-print"></th></tr></thead>
       <tbody>${rowsOf(list)}</tbody></table></div>` : "";
   const rows = block("Outcome wording", wording, "A Course Outcome is approved wording — this app never edits it. Where the main verb is not observable, or disagrees with the declared Bloom level, the revision belongs in the next cycle.")
-             + block("Complex-engineering coverage", coverage, "What the assessment items actually exercise, compared with what the approved §14 claims.");
+             + block("Complex-engineering coverage", coverage, "What the assessment items actually exercise, compared with what the approved "+olSec(c,"kpa")+" claims.");
   return `
   <div class="card">
     <h2 class="cqi-fold" onclick="foldClickM(event,'cepGaps','cqi')"><span class="fold-caret">&#9662;</span> Outcome Quality &amp; Coverage Gaps ${cqiWhen("during")} ${gaps.length? `<span class="badge amber">${gaps.length} finding(s)</span>`:'<span class="badge green">none</span>'}</h2>
-    <p class="hint">A deficiency found here is not a failure — it is exactly the kind of finding the CQI loop exists to close. This card reviews the wording of your approved Course Outcomes and compares what your assessment items actually exercise (${dw.pre}/${de.pre} item tags, audit forms, open-ended labs) with what the approved Course Outline §14 claims, and proposes wording you can carry into the next offering. The app suggests; whether a task is genuinely complex engineering remains your judgement, and the approved outline is never edited automatically.</p>
+    <p class="hint">A deficiency found here is not a failure — it is exactly the kind of finding the CQI loop exists to close. This card reviews the wording of your approved Course Outcomes and compares what your assessment items actually exercise (${dw.pre}/${de.pre} item tags, audit forms, open-ended labs) with what the approved Course Outline ${olSec(c,"kpa")} claims, and proposes wording you can carry into the next offering. The app suggests; whether a task is genuinely complex engineering remains your judgement, and the approved outline is never edited automatically.</p>
     ${gaps.length? rows
-    : `<p class="hint"><span class="badge green">No findings</span> Every CO statement opens with an observable verb, and every ${dw.pre}/${de.pre} attribute evidenced by your assessment items is also claimed in §14.</p>`}
+    : `<p class="hint"><span class="badge green">No findings</span> Every CO statement opens with an observable verb, and every ${dw.pre}/${de.pre} attribute evidenced by your assessment items is also claimed in ${olSec(c,"kpa")}.</p>`}
   </div>`;
 }
 function renderCQI(){
@@ -9197,12 +9260,29 @@ function drawPageGuides(){
 }
 
 /* ---- Document 1: Course Outline ---- */
-function docOutline(c){
+/* The Course Outline's Prepared / Checked / Approved block, shared by both layouts. */
+function outlineSigs(c){
   const o = c.aust.outline;
   const isFinalizingOutline = embedFinalizingDocKey === "outline";
   const preparedNameVal = o.prepared || c.instructor;
   const checkedNameVal  = embedFallback(o.checked, embedCoordinatorName, isFinalizingOutline);
   const approvedNameVal = embedFallback(o.approved, embedHeadName, isFinalizingOutline);
+  return `<table class="tbl" style="margin-top:18px"><tr>
+    <td style="width:33%;vertical-align:top">Prepared by:<br><br>Signature: ${embedSignatureHtml(preparedNameVal, embedExporting)}<br>Name: ${di('outline.prepared', preparedNameVal)}<br>Department: ${di('outline.preparedDept', o.preparedDept || c.aust.outline.dept || inst().dept || "")}<br>Date: ${di('outline.preparedDate', embedFallback(o.preparedDate, embedTodayStr(), embedExporting), '', 'width:120px')}</td>
+    <td style="width:33%;vertical-align:top">Checked by:<br><br>Signature: ${embedSignatureHtml(checkedNameVal, isFinalizingOutline)}<br>Name: ${di('outline.checked', checkedNameVal)}<br>OBE Coordinator, ME Program<br>Date: ${di('outline.checkedDate', embedFallback(o.checkedDate, embedCoordApprovedDateStr, isFinalizingOutline), '', 'width:120px')}</td>
+    <td style="width:33%;vertical-align:top">Approved by:<br><br>Signature: ${embedSignatureHtml(approvedNameVal, isFinalizingOutline)}<br>Name: ${di('outline.approved', approvedNameVal)}<br>Head of the Department<br>Date: ${di('outline.approvedDate', embedFallback(o.approvedDate, embedHeadApprovedDateStr, isFinalizingOutline), '', 'width:120px')}</td>
+  </tr></table>`;
+}
+/* The learning resources register, printed with the references when it has entries. */
+function outlineLearnResTable(c){
+  const list = c.aust.learnRes.filter(r=>(r.title||"").trim()||(r.url||"").trim());
+  if(!list.length) return "";
+  return `<table class="tbl"><thead><tr><th style="width:200px">Type</th><th style="width:200px">Title</th><th>Link / location</th><th style="width:120px">Related CO(s)</th></tr></thead>
+    <tbody>${list.map(r=>`<tr><td>${esc(r.type||"")}</td><td>${esc(r.title||"")}</td><td style="word-break:break-all">${esc(r.url||"")}</td><td>${(r.cos||[]).map(id=>{const j=c.cos.findIndex(x=>x.id===id); return j>=0? "CO"+(j+1):null;}).filter(Boolean).join(", ")||"—"}</td></tr>`).join("")}</tbody></table>`;
+}
+function docOutline(c){
+  if(fwV3(c)) return docOutlineV3(c);
+  const o = c.aust.outline;
   const coRows = c.cos.map((co,i)=>`
     <tr><td style="text-align:center"><b>${i+1}</b></td>
       <td>${esc(co.statement)}</td>
@@ -9278,18 +9358,162 @@ function docOutline(c){
   <h2>17. References</h2>
   <p><b>17.1. Required</b> ${dta('outline.refsReq', o.refsReq, 2, 'Required textbook(s)')}</p>
   <p><b>17.2. Recommended</b> ${dta('outline.refsRec', o.refsRec, 2, 'Recommended reference(s)')}</p>
-  ${c.aust.learnRes.filter(r=>(r.title||"").trim()||(r.url||"").trim()).length? `
+  ${String(o.refsOther||"").trim()? `<p><b>Others</b> ${dta('outline.refsOther', o.refsOther, 2, 'Lecture notes, handouts…')}</p>` : ""}
+  ${outlineLearnResTable(c)? `
   <p><b>17.3. Learning Resources</b> <span class="no-print" style="font-size:11.5px;color:var(--muted)">(⛓ from the T&L Section's Learning Resources register)</span></p>
-  <table class="tbl"><thead><tr><th style="width:200px">Type</th><th style="width:200px">Title</th><th>Link / location</th><th style="width:120px">Related CO(s)</th></tr></thead>
-    <tbody>${c.aust.learnRes.filter(r=>(r.title||"").trim()||(r.url||"").trim()).map(r=>`<tr><td>${esc(r.type||"")}</td><td>${esc(r.title||"")}</td><td style="word-break:break-all">${esc(r.url||"")}</td><td>${(r.cos||[]).map(id=>{const j=c.cos.findIndex(x=>x.id===id); return j>=0? "CO"+(j+1):null;}).filter(Boolean).join(", ")||"—"}</td></tr>`).join("")}</tbody></table>` : ""}
-  <table class="tbl" style="margin-top:18px"><tr>
-    <td style="width:33%;vertical-align:top">Prepared by:<br><br>Signature: ${embedSignatureHtml(preparedNameVal, embedExporting)}<br>Name: ${di('outline.prepared', preparedNameVal)}<br>Department: ${di('outline.preparedDept', o.preparedDept || c.aust.outline.dept || inst().dept || "")}<br>Date: ${di('outline.preparedDate', embedFallback(o.preparedDate, embedTodayStr(), embedExporting), '', 'width:120px')}</td>
-    <td style="width:33%;vertical-align:top">Checked by:<br><br>Signature: ${embedSignatureHtml(checkedNameVal, isFinalizingOutline)}<br>Name: ${di('outline.checked', checkedNameVal)}<br>OBE Coordinator, ME Program<br>Date: ${di('outline.checkedDate', embedFallback(o.checkedDate, embedCoordApprovedDateStr, isFinalizingOutline), '', 'width:120px')}</td>
-    <td style="width:33%;vertical-align:top">Approved by:<br><br>Signature: ${embedSignatureHtml(approvedNameVal, isFinalizingOutline)}<br>Name: ${di('outline.approved', approvedNameVal)}<br>Head of the Department<br>Date: ${di('outline.approvedDate', embedFallback(o.approvedDate, embedHeadApprovedDateStr, isFinalizingOutline), '', 'width:120px')}</td>
-  </tr></table>
+  ${outlineLearnResTable(c)}` : ""}
+  ${outlineSigs(c)}
   <p style="font-size:11.5px;color:var(--muted);margin-top:10px">Annexes (Generic PEOs, PEO-PO mapping, and Bloom's Taxonomy tables) follow the standard AUST template and may be appended from the approved document.</p>`;
 }
 
+/* ---- Document 1, Version 3: the unified Course Outline template (Parts A–D) ----
+   The same course data as the Version 2.2 layout, plus the fields only this template has (see
+   ensureAust). COs and POs keep OCM's names, not the template's CLO / PLO. */
+/* An assessment method's group in §15's Marks Distribution: "ca" (continuous assessment) or "sum"
+   (summative). Set by the teacher; until then, a final or semester-end examination is summative. */
+function methodKind(m){ return (m.kind==="ca" || m.kind==="sum")? m.kind : (/\bfinal\b|semester[\s-]*end|summative/i.test(m.name||"")? "sum" : "ca"); }
+const pctTxt = v => { const n = parseFloat(v); return isNaN(n)? String(v||"").trim() : String(+n.toFixed(2)); };
+/* §9's suggestion, from the Course Specification's lecture hours over 14 weeks; the hours a week
+   only when they come out whole or half (a sessional that meets in some weeks only gets the total). */
+function outlineContactHours(c){
+  const h = parseFloat(c.aust.spec.slt.lecture);
+  if(!(h>0)) return "";
+  const wk = h/14, tot = `${+h.toFixed(2)} contact hours/semester`;
+  return Number.isInteger(wk*2)? `${wk} hours/week (${tot})` : tot;
+}
+function toggleWeekCO(i, coId){
+  const c = activeCourse(); if(!c) return;
+  ensureAust(c);
+  const w = c.aust.outline.weeks[i]; if(!w) return;
+  const k = w.cos.indexOf(coId);
+  if(k>=0) w.cos.splice(k,1); else w.cos.push(coId);
+  save(); renderDocs();
+}
+function setMethodKind(i, v){
+  const c = activeCourse(); if(!c) return;
+  const m = c.aust.outline.methods[i]; if(!m) return;
+  m.kind = v; save(); renderDocs();
+}
+function docOutlineV3(c){
+  const o = c.aust.outline;
+  const coNo = id => c.cos.findIndex(x=>x.id===id) + 1;
+  const wta = (path, val, ph) => `<textarea class="di" rows="2" style="overflow-y:hidden" placeholder="${esc(ph)}" oninput="autoGrowTA(this)" onchange="austSet('${path}',this.value)">${esc(val)}</textarea>`;
+  /* a line printed only once it has a value (the template has no place for it) */
+  const optLine = (label, path, val, ph) => `<div${String(val||"").trim()? "" : ' class="no-print"'}>${label}: ${di(path, val, ph)}</div>`;
+  const coRows = c.cos.map((co,i)=>`
+    <tr><td style="text-align:center"><b>CO${i+1}</b></td>
+      <td>${esc(co.statement)}</td>
+      <td style="text-align:center">${posOfWithPI(co)||"—"}</td>
+      <td style="text-align:center">${cLevel(co)||"—"}</td>
+      <td style="text-align:center">${lvlTag(co.bloomA)||pod(coSel(co.id,'bloomA',co.bloomA,BLOOM_A),"")}</td>
+      <td style="text-align:center">${lvlTag(co.bloomP)||pod(coSel(co.id,'bloomP',co.bloomP,BLOOM_P),"")}</td></tr>`).join("");
+  const kpRows = c.cos.map((co,i)=>`
+    <tr><td style="text-align:center"><b>CO${i+1}</b></td>
+      <td style="text-align:center">${posOf(co)||"—"}</td>
+      <td>${pod(coIn(co.id,'kp',co.kp,'e.g., WK3, WK4'), co.kp)}</td>
+      <td>${pod(coIn(co.id,'cep',co.cep,'e.g., WP1, WP3'), co.cep)}</td>
+      <td>${pod(coIn(co.id,'cea',co.cea,'e.g., EA1, EA3'), co.cea)}</td>
+      <td style="text-align:center">${(co.sdg||[]).slice().sort((a,b)=>a-b).map(n=>"SDG "+n).join(", ")||"—"}</td></tr>`).join("");
+  const weekRows = o.weeks.map((w,i)=>{
+    const nos = w.cos.map(coNo).filter(Boolean).sort((a,b)=>a-b);
+    /* the printed text is plain (the saved PDF's converter may not show print-only text); the ticks are screen-only */
+    const ticks = c.cos.length? `<div class="no-print" style="display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:4px;padding-top:4px;border-top:1px dotted var(--border)">${c.cos.map((co,j)=>`<label style="font-size:11.5px;white-space:nowrap"><input type="checkbox" ${w.cos.includes(co.id)?"checked":""} onchange="toggleWeekCO(${i},'${co.id}')"> CO${j+1}</label>`).join("")}</div>` : "";
+    return `
+    <tr><td style="text-align:center">${i+1}</td>
+      <td>${wta('outline.weeks.'+i+'.t', w.t, 'Topics of week '+(i+1))}</td>
+      <td>${wta('outline.weeks.'+i+'.teach', w.teach, 'e.g., Lecture, worked examples')}</td>
+      <td>${wta('outline.weeks.'+i+'.m', w.m, 'e.g., Quiz 1')}</td>
+      <td style="text-align:center"><div>${nos.map(n=>"CO"+n).join(", ")||"—"}</div>${ticks}</td></tr>`;
+  }).join("");
+  /* §15 2) Marks Distribution, as the template words it: "a) Continuous Assessment (30%): Class
+     Performance — 10%; Quiz — 20%." then "b) Summative (70%): Final Examination — 70%." */
+  const ms = o.methods.filter(m=>String(m.name||"").trim() || String(m.pct||"").trim());
+  const sumOf = a => a.reduce((s,m)=>s+(parseFloat(m.pct)||0),0);
+  const groups = [["Continuous Assessment", ms.filter(m=>methodKind(m)==="ca")], ["Summative", ms.filter(m=>methodKind(m)==="sum")]].filter(([,a])=>a.length);
+  const marks = groups.map(([label,a],k)=>`<div style="margin:2px 0 2px 14px">${"ab"[k]}) ${label} (${pctTxt(sumOf(a))}%): ${a.map(m=>`${esc(m.name)} — ${esc(pctTxt(m.pct))}%`).join("; ")}.</div>`).join("")
+    || `<div style="margin:2px 0 2px 14px">—</div>`;
+  const methodTotal = sumOf(o.methods);
+  const methodRows = o.methods.map((m,i)=>`<tr>
+      <td><input class="di" value="${esc(m.name)}" placeholder="e.g., Quiz" onchange="austSetR('outline.methods.${i}.name',this.value)"></td>
+      <td style="text-align:center"><input class="di" style="width:70px;text-align:center" value="${esc(m.pct)}" onchange="austSetR('outline.methods.${i}.pct',this.value)"> %</td>
+      <td><select class="di" onchange="setMethodKind(${i},this.value)"><option value="ca" ${methodKind(m)==="ca"?"selected":""}>Continuous Assessment</option><option value="sum" ${methodKind(m)==="sum"?"selected":""}>Summative</option></select></td>
+      <td style="text-align:center"><button class="icon-btn" onclick="delOutlineMethod(${i})">✕</button></td></tr>`).join("");
+  const lrt = outlineLearnResTable(c);
+  const part = p => `<h2 style="text-align:center;margin:16px 0 6px">Part ${p}</h2>`;
+  const sub = t => `<p style="margin:8px 0 2px"><b>${t}</b></p>`;
+  return `${docHead("Course Outline for the Engineering Programs", "(Outcome-Based Curriculum)")}
+  ${part("A")}
+  <table class="tbl"><tbody>
+    <tr><th style="width:230px">1. Course No./Course Code</th><td>${esc(c.code)}${c.section? " (Section "+esc(c.section)+")":""}</td></tr>
+    <tr><th>2. Course Title</th><td>${esc(c.title)}</td></tr>
+    <tr><th>3. Course Type (GEd/Core Course/Electives)</th><td>${di('outline.type', o.type)}</td></tr>
+    <tr><th>4. Year/Semester</th><td>${di('outline.level', o.level, 'e.g., 4th Year, 1st Semester')}</td></tr>
+    <tr><th>5. Academic Session</th><td>${esc(c.semester)}</td></tr>
+    <tr><th>6. Course Teacher/Instructor</th><td>
+      <div>${esc(c.instructor)}</div>
+      ${optLine("Designation", 'outline.designation', o.designation, 'e.g., Assistant Professor')}
+      ${optLine("Department", 'outline.dept', o.dept, 'e.g., Mechanical and Production Engineering (MPE)')}
+      <div>Room: ${di('outline.room', o.room)}</div>
+      ${optLine("Phone", 'outline.phone', o.phone)}
+      <div>E-mail: ${di('outline.email', o.email)}</div>
+      <div>Office Hours: ${di('outline.consult', o.consult)}</div></td></tr>
+    <tr><th>7. Pre-requisite (If any)</th><td>${di('outline.prereq', o.prereq)}</td></tr>
+    <tr><th>8. Credit Value</th><td>${esc(c.credit)}</td></tr>
+    <tr><th>9. Contact Hours</th><td>${di('outline.contactHours', o.contactHours || outlineContactHours(c), 'e.g., 3 hours/week (42 contact hours/semester)')}</td></tr>
+    <tr><th>10. Total Marks</th><td>${di('outline.totalMarks', o.totalMarks || "100")}</td></tr>
+  </tbody></table>
+  <h2>11. Rationale of the Course</h2>
+  ${dta('outline.rationale', o.rationale, 3, 'Why students take this course and what it prepares them for')}
+  <h2>12. Course Objectives</h2>
+  ${dta('outline.objectives', o.objectives, 3, 'One objective per line')}
+  <h2>13a. Mapping of Course Outcomes (COs) with Program Outcomes (POs) and Bloom's Taxonomy Level</h2>
+  <table class="tbl"><thead>
+    <tr><th rowspan="2" style="width:60px">Sl. No.</th><th rowspan="2">COs</th><th rowspan="2" style="width:80px">POs</th><th colspan="3">Bloom's Taxonomy</th></tr>
+    <tr><th style="width:55px">C</th><th style="width:55px">A</th><th style="width:55px">P</th></tr></thead>
+    <tbody>${coRows || '<tr><td colspan="6" style="text-align:center">Define COs in the "COs & CO–PO Mapping" Section</td></tr>'}</tbody></table>
+  <p class="no-print" style="font-size:11px;color:#555;margin:2px 0 10px">PO Indicators are shown in brackets with their PO (below it when there are several), numbered as in the programme's indicator set — <b>${esc((piSet(courseSetId(c))||{}).name||"course-specific list")}</b>.</p>
+  <h2>13b. Mapping of COs with Knowledge Profiles, Complex Engineering Problem Solving (CEP), Complex Engineering Activities (CEA), and Sustainable Development Goals (SDG)</h2>
+  <table class="tbl"><thead><tr><th style="width:60px">COs</th><th style="width:80px">PO</th><th>Knowledge Profile</th><th>CEP</th><th>CEA</th><th style="width:100px">SDG</th></tr></thead>
+    <tbody>${kpRows || '<tr><td colspan="6" style="text-align:center">—</td></tr>'}</tbody></table>
+  <p style="font-size:11.5px;margin:4px 0 10px">Note: PO = Program Outcome (BAETE Version 3); Knowledge Profile = WK1–WK9; CEP = Complex Engineering Problem attributes (WP1–WP7); CEA = Complex Engineering Activity attributes (EA1–EA5).</p>
+  ${part("B")}
+  <h2>14. Course plan specifying content, COs, co-curricular activities (if any), teaching-learning and assessment strategy mapped with COs</h2>
+  <table class="tbl"><thead><tr><th style="width:50px">Week</th><th>Topic</th><th style="width:22%">Teaching-Learning Strategy</th><th style="width:20%">Assessment Strategy</th><th style="width:95px">Corresponding COs</th></tr></thead>
+    <tbody>${weekRows}</tbody></table>
+  <div class="no-print btn-row">
+    <button class="btn secondary small" onclick="exportWeeksCSV()" title="Downloads a CSV (Week, Topic, Teaching-Learning Strategy, Assessment Strategy, Corresponding COs) with all 14 weeks — includes the current content, so it doubles as an export for editing in Excel">⬇ Download Template (CSV)</button>
+    <label class="btn secondary small" style="cursor:pointer" title="Weeks present in the file overwrite those weeks (after a confirmation); weeks missing from the file keep their current content. COs are written CO1, CO2. Multi-line cells (quoted, Excel's default) are supported.">⬆ Import (CSV)<input type="file" accept=".csv" style="display:none" onchange="importWeeksCSV(this)"></label>
+  </div>
+  ${part("C")}
+  <h2>15. Assessment and Evaluation</h2>
+  ${sub("1) Assessment Strategy:")}
+  ${dta('outline.assessStrategy', o.assessStrategy, 3, 'How student learning and CO attainment are assessed: continuous assessment and the final examination')}
+  ${sub("2) Marks Distribution:")}
+  ${marks}
+  <div class="no-print" style="margin:6px 0 0 14px">
+    <table class="tbl" style="max-width:620px"><thead><tr><th>Method</th><th style="width:110px">Percentage</th><th style="width:190px">Counts as</th><th style="width:54px;font-size:11px">Delete</th></tr></thead>
+      <tbody>${methodRows || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">Add the methods of the approved grading policy</td></tr>'}
+      <tr><th style="text-align:right">Total</th><th style="text-align:center${Math.abs(methodTotal-100)>0.05? ';color:#c0392b':''}">${methodTotal.toFixed(1)} %${Math.abs(methodTotal-100)>0.05? " ⚠":""}</th><td colspan="2"></td></tr></tbody></table>
+    <div class="btn-row">
+      <button class="btn secondary small" onclick="addOutlineMethod()">+ Add Method</button>
+      <button class="btn secondary small" onclick="prefillOutlineMethods()" title="Replaces the rows with this course's assessments and their shares of total marks — a starting point to edit">⛏ Prefill from Assessments Section</button>
+    </div>
+    <p style="font-size:11.5px;color:var(--muted)">The lines above are printed from this table, which is yours to edit and is <b>not linked</b> to the Assessments Section. The total should be 100%.</p>
+  </div>
+  ${sub("3) Make-up Procedures:")}
+  ${dta('outline.makeup', o.makeup, 2, 'e.g., As per AUST academic regulations')}
+  ${part("D")}
+  <h2>16. Learning Materials</h2>
+  ${sub("1) Recommended Readings")}
+  ${dta('outline.refsReq', o.refsReq, 2, 'Textbook(s)')}
+  ${sub("2) Supplementary Readings")}
+  ${dta('outline.refsRec', o.refsRec, 2, 'Reference books')}
+  ${sub("3) Others")}
+  ${dta('outline.refsOther', o.refsOther, 2, 'e.g., Lecture notes, problem sets and handouts')}
+  ${lrt? `<p style="margin:8px 0 2px">Learning resources shared with students <span class="no-print" style="font-size:11.5px;color:var(--muted)">(⛓ from the T&L Section's Learning Resources register)</span></p>
+  ${lrt}` : ""}
+  ${outlineSigs(c)}`;
+}
 /* PO-Indicators print table (Framework v3, only when at least one indicator is ticked).
    Shared by the Course Outline (§13) and the Course Specifications (§3.1). */
 function piPrintTable(c){
@@ -10443,11 +10667,13 @@ function prefillOutlineMethods(){
   toast("Prefilled — edit to match the approved grading policy");
 }
 /* ---- Outline §16: week-wise plan CSV template / import ---- */
+/* Version 3 (the unified template's §14 course plan) adds the teaching-learning strategy and the COs. */
 function exportWeeksCSV(){
   const c = activeCourse(); if(!c) return;
   ensureAust(c);
-  const lines = [["Week","Topics","Assessment Method(s)"].map(csvCell).join(",")];
-  c.aust.outline.weeks.forEach((w,i)=>lines.push([String(i+1), w.t||"", w.m||""].map(csvCell).join(",")));
+  const v3 = fwV3(c), coNos = w => w.cos.map(id=>c.cos.findIndex(x=>x.id===id)+1).filter(Boolean).sort((a,b)=>a-b).map(n=>"CO"+n).join(", ");
+  const lines = [(v3? ["Week","Topic","Teaching-Learning Strategy","Assessment Strategy","Corresponding COs"] : ["Week","Topics","Assessment Method(s)"]).map(csvCell).join(",")];
+  c.aust.outline.weeks.forEach((w,i)=>lines.push((v3? [String(i+1), w.t||"", w.teach||"", w.m||"", coNos(w)] : [String(i+1), w.t||"", w.m||""]).map(csvCell).join(",")));
   downloadFile(`${(c.code||"course").replace(/\s+/g,"_")}_weekly_plan_template.csv`, lines.join("\n"), "text/csv");
   toast("Template downloaded — edit in Excel, then ⬆ Import (CSV)");
 }
@@ -10458,18 +10684,30 @@ function importWeeksCSV(input){
   reader.onload = e => {
     ensureAust(c);
     let rows = parseCSV(String(e.target.result)).filter(r=>r.some(x=>String(x).trim()));
-    if(rows.length && /week/i.test(rows[0][0]||"")) rows = rows.slice(1);   // header row
+    /* Columns by their headings when the file has a header row, so the Version 2.2 file (Week, Topics,
+       Assessment Method(s)) and the Version 3 one (… Teaching-Learning Strategy … Corresponding COs)
+       both read; without one, five columns are taken as the Version 3 order. A column the file does
+       not have leaves that part of the week as it is. */
+    let col = { t:1, teach:-1, m:2, cos:-1 };
+    if(rows.length && /week/i.test(rows[0][0]||"")){
+      const H = rows[0].map(h=>String(h||"").toLowerCase()), find = re => H.findIndex((h,j)=>j>0 && re.test(h));
+      col = { t:find(/topic|content/), teach:find(/teaching|learning|delivery/), m:find(/assess/), cos:find(/\bcos?\b|outcome/) };
+      if(col.t<0) col.t = 1;
+      rows = rows.slice(1);
+    } else if(rows.length && rows[0].length>=5) col = { t:1, teach:2, m:3, cos:4 };
     const upd = {}; let skipped = 0;
     rows.forEach(r=>{
       const wk = parseInt(String(r[0]||"").trim());
       if(!wk || wk<1 || wk>14){ skipped++; return; }
-      upd[wk] = { t: String(r[1]||"").trim(), m: String(r[2]||"").trim() };
+      const cell = j => j>=0? String(r[j]||"").trim() : null;
+      upd[wk] = { t:cell(col.t), teach:cell(col.teach), m:cell(col.m),
+        cos: col.cos>=0? numsIn(String(r[col.cos]||"").replace(/\bCL?O\s*-?\s*(?=\d)/gi,""), 30).map(k=>c.cos[k-1] && c.cos[k-1].id).filter(Boolean) : null };
     });
     const n = Object.keys(upd).length;
-    if(!n){ toast("No valid rows found — expected columns: Week (1–14), Topics, Assessment Method(s)"); input.value=""; return; }
-    const filled = c.aust.outline.weeks.filter(w=>w.t||w.m).length;
+    if(!n){ toast("No valid rows found — expected columns: Week (1–14), "+(fwV3(c)? "Topic, Teaching-Learning Strategy, Assessment Strategy, Corresponding COs" : "Topics, Assessment Method(s)")); input.value=""; return; }
+    const filled = c.aust.outline.weeks.filter(w=>w.t||w.m||w.teach||w.cos.length).length;
     if(filled && !confirm(`Import ${n} week row(s) from the file?\n\nWeeks present in the file overwrite the current content of those weeks; the other weeks stay unchanged.`)){ input.value=""; return; }
-    Object.entries(upd).forEach(([wk,v])=>{ c.aust.outline.weeks[wk-1] = { t: v.t, m: v.m }; });
+    Object.entries(upd).forEach(([wk,v])=>{ const w = c.aust.outline.weeks[wk-1]; Object.keys(v).forEach(k=>{ if(v[k]!==null) w[k] = v[k]; }); });
     save(); renderDocs();
     toast(`${n} week(s) imported${skipped? " · "+skipped+" row(s) skipped":""}`);
     input.value = "";
@@ -10809,7 +11047,7 @@ function renderSetup(){
   </div>
   <div class="card">
     <h2>Grading Policy</h2>
-    <p class="hint">The letter-grade scale your institution applies. It prints in <b>Course Outline §15</b> and supplies the columns of the grade distribution in <b>Course Report 4.1</b>. Rows can be edited, added or removed, so a programme with a different scale is not forced into this one.</p>
+    <p class="hint">The letter-grade scale your institution applies. It prints in <b>Course Outline §15</b> of the Version 2.2 layout (the Version 3 unified template has no place for it) and supplies the columns of the grade distribution in <b>Course Report 4.1</b>. Rows can be edited, added or removed, so a programme with a different scale is not forced into this one.</p>
     <div class="tbl-wrap"><table class="tbl" style="max-width:660px">
       <thead><tr><th>Numerical Value</th><th style="width:120px;text-align:center">Letter Grade</th><th style="width:130px;text-align:center">Grade Point (GP)</th><th class="no-print" style="width:54px"></th></tr></thead>
       <tbody>${i.grades.map((r,k)=>`<tr>
@@ -11535,7 +11773,8 @@ function embedBuildV22(){
      offering already holds some of them, even with no COs yet. */
   if(st.word && e.pick==="word" && cur){
     const o = cur.aust.outline, sp = cur.aust.spec;
-    const held = o.weeks.some(w=>w.t||w.m) || sp.topics.length || String(o.synopsis||"").trim() || String(o.refsReq||"").trim() || String(sp.other||"").trim();
+    const held = o.weeks.some(w=>w.t||w.m||w.teach) || sp.topics.length || String(sp.other||"").trim()
+      || ["synopsis","refsReq","rationale","objectives","assessStrategy","makeup"].some(k=>String(o[k]||"").trim());
     if(q || held) q = (q || "Build this offering from the Word file"+(st.word.files.length>1? "s" : "")+"?")
       + (keep.size? `\n\nEach CO of the file takes the place of the CO with the same number here (CO1 → CO1 …), so the assessment items mapped to ${keep.size===1? "it stay" : "them stay"} mapped.` : "")
       + "\n\nThe Course Outline and Specification fields read from Word (listed on this screen) replace what this offering holds in them.";
