@@ -2793,6 +2793,24 @@ function removeTopicTLA(i, k){
   save(); renderTLA();
 }
 const LEARN_RES_TYPES = ["Class session slides","LMS course site","Companion site (e.g., NotebookLM)","Interactive infographic / e-module","Video / recording","Simulation / virtual-lab tool","Computational tool","OER / courseware","Standards / datasheets","Rubric","Reference / tip sheet","Forum / collaboration","E-portfolio","Other"];
+/* What each register Type is, in general terms, for a resource whose title is not a pool name
+   ("Composite Lab"). The pool entries are particular products (PhET, Google Classroom, Piazza), so
+   borrowing the first pool entry of the same Type would describe a different resource. */
+const RES_TYPE_GENERIC = {
+  "Class session slides": {d:"Slide decks for each class session, shared with students through the LMS or a drive link.", tip:"Share them before class so students can annotate; number the slides so questions can refer to them."},
+  "LMS course site": {d:"The course's online home for announcements, materials, submissions and grades.", tip:"Organize it by course topic so it follows the Topic-wise T&L Plan."},
+  "Companion site (e.g., NotebookLM)": {d:"A study site built from the course materials, where students can ask questions and review topics.", tip:"Upload only materials you wrote or may share; tell students the answers cite your sources."},
+  "Interactive infographic / e-module": {d:"A short self-paced module or interactive graphic that explains one concept step by step.", tip:"Keep each module short and add a self-check after each part."},
+  "Video / recording": {d:"Recorded lectures, demonstrations or selected videos, organized by topic.", tip:"List the times of the key moments in the description so students can find them."},
+  "Simulation / virtual-lab tool": {d:"An interactive simulation or virtual lab where students change inputs and observe the response.", tip:"Ask students to predict the result before they run the simulation, then compare."},
+  "Computational tool": {d:"Software, notebooks or calculation templates that students use to solve and check engineering problems.", tip:"Hand out a partly completed file for students to finish, so the effort goes into the method."},
+  "OER / courseware": {d:"Open course materials from other institutions, such as notes, problem sets and past exams.", tip:"Use their problems as extra practice, not as your own exam questions."},
+  "Standards / datasheets": {d:"Engineering standards, codes or manufacturer data that students consult for design and selection.", tip:"Ask for at least one cited clause or data value in each design task."},
+  "Rubric": {d:"A scoring guide that states the criteria and performance levels for an assessment.", tip:"Share it with the task, and match its levels to the CO being assessed."},
+  "Reference / tip sheet": {d:"A short reference such as a formula sheet, procedure guide or tip sheet.", tip:"Keep it to one or two pages and refer to it during class."},
+  "Forum / collaboration": {d:"An online space where students ask questions and work together outside class.", tip:"Endorse good student answers instead of replacing them with your own."},
+  "E-portfolio": {d:"An online collection of each student's work, used to show progress toward the COs.", tip:"Ask for one piece of work per CO."}
+};
 function toggleLearnRes(){ foldSet("tla","learnres", !foldIsOpen("tla","learnres")); renderTLA(); }
 function todayISO(){ const t=new Date(); return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0"); }
 function verStale(v){ if(!v) return true; const then=new Date(v); return isNaN(then)? true : (Date.now()-then.getTime()) > 180*24*3600*1000; }
@@ -3176,9 +3194,9 @@ function renderTLA(){
   const regRes = c.aust.learnRes.filter(r=>(r.title||"").trim()||(r.url||"").trim());
   const resSumRows = regRes.map(r=>{
     const pe = resByName[(r.title||"").trim().toLowerCase()];
-    /* Real-world titles are custom ("PDF Slides"), so fall back on the entry's TYPE:
-       every pool entry declares the register Type it prefills, giving a two-way map. */
-    const pt = pe || resPool().find(x=>x.t===r.type);
+    /* Real-world titles are custom ("PDF Slides", "Composite Lab"), so fall back on a general
+       description of the entry's TYPE, not on the first pool entry of that Type (another product). */
+    const pt = pe ? null : RES_TYPE_GENERIC[r.type];
     const coLbls = (r.cos||[]).map(id=>{ const j = c.cos.findIndex(x=>x.id===id); return j>=0? "CO"+(j+1) : null; }).filter(Boolean).join(", ");
     const desc = (pe && pe.d) || (pt && pt.d) || "";
     const tip = (pe && pe.tip) || (r.notes||"").trim() || (pt && pt.tip) || "";
@@ -3192,7 +3210,7 @@ function renderTLA(){
   <div class="${foldOpenM('resSum')? 'card':'card folded'}">
     <h2 class="cqi-fold" onclick="foldClickM(event,'resSum','tla')"><span class="fold-caret">${foldOpenM('resSum')? '&#9662;':'&#9656;'}</span> T&amp;L Resources Summary Table</h2>
     <p class="fold-sum">${regRes.length? regRes.length+" resource(s) registered — click to view descriptions, tips and related COs." : "No resources registered yet — click for details."}</p>
-    <p class="hint">Every learning resource registered for this course, with guidance — the companion of the Activities Summary below. Descriptions and practical tips come from the T&amp;L Resource Pool: by title when a pool name was picked, otherwise via the entry's <b>Type</b> (your own Notes take precedence over the type-derived tip); Related CO comes from the register's CO tags.</p>
+    <p class="hint">Every learning resource registered for this course, with guidance — the companion of the Activities Summary below. Descriptions and practical tips come from the T&amp;L Resource Pool: by title when a pool name was picked, otherwise a general description of the entry's <b>Type</b> (your own Notes take precedence over the Type's tip); Related CO comes from the register's CO tags.</p>
     ${regRes.length? `<div class="tbl-wrap"><table class="tbl">
       <thead><tr><th style="width:240px">T&amp;L Resource</th><th>Brief Descriptions</th><th>Practical Tip</th><th style="width:100px">Related CO</th></tr></thead>
       <tbody>${resSumRows}</tbody></table></div>` : `<p class="hint">No resources registered yet — add them in the “Learning Resources shared with students” card above.</p>`}
