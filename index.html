@@ -8916,6 +8916,11 @@ function posOf(co){ return Object.entries(co.po||{}).filter(([,v])=>v>0).map(([p
    on one line so a narrow column can't split it mid-list ("PO1 (1b," / "1c)"). Non-breaking spaces,
    not just white-space:nowrap, because the PDF is made by the server's HTML conversion, which may
    ignore the CSS. */
+/* The indicators ticked for a CO's mapped POs, as one list: "1b, 1c, 2a" (Version 3 Course Outline §13b). */
+function piListOf(co){
+  return Object.keys(co.po||{}).filter(p=>co.po[p]>0).map(Number).sort((a,b)=>a-b)
+    .flatMap(p=>((co.pi||{})[p]||[]).slice().sort((a,b)=>a-b).map(k=>piLabel(p,k))).join(", ");
+}
 function posOfWithPI(co){
   return Object.entries(co.po||{}).filter(([,v])=>v>0).map(([p])=>{
     const ks=((co.pi||{})[p]||[]).slice().sort((a,b)=>a-b);
@@ -9414,6 +9419,7 @@ function docOutlineV3(c){
   const kpRows = c.cos.map((co,i)=>`
     <tr><td style="text-align:center"><b>CO${i+1}</b></td>
       <td style="text-align:center">${posOf(co)||"—"}</td>
+      <td style="text-align:center">${piListOf(co)||"—"}</td>
       <td>${pod(coIn(co.id,'kp',co.kp,'e.g., WK3, WK4'), co.kp)}</td>
       <td>${pod(coIn(co.id,'cep',co.cep,'e.g., WP1, WP3'), co.cep)}</td>
       <td>${pod(coIn(co.id,'cea',co.cea,'e.g., EA1, EA3'), co.cea)}</td>
@@ -9477,8 +9483,8 @@ function docOutlineV3(c){
     <tbody>${coRows || '<tr><td colspan="6" style="text-align:center">Define COs in the "COs & CO–PO Mapping" Section</td></tr>'}</tbody></table>
   <p class="no-print" style="font-size:11px;color:#555;margin:2px 0 10px">PO Indicators are shown in brackets with their PO (below it when there are several), numbered as in the programme's indicator set — <b>${esc((piSet(courseSetId(c))||{}).name||"course-specific list")}</b>.</p>
   <h2>13b. Mapping of COs with Knowledge Profiles, Complex Engineering Problem Solving (CEP), Complex Engineering Activities (CEA), and Sustainable Development Goals (SDG)</h2>
-  <table class="tbl"><thead><tr><th style="width:60px">COs</th><th style="width:80px">PO</th><th>Knowledge Profile</th><th>CEP</th><th>CEA</th><th style="width:100px">SDG</th></tr></thead>
-    <tbody>${kpRows || '<tr><td colspan="6" style="text-align:center">—</td></tr>'}</tbody></table>
+  <table class="tbl"><thead><tr><th style="width:60px">COs</th><th style="width:70px">PO</th><th style="width:90px">PO Indicators</th><th>Knowledge Profile</th><th>CEP</th><th>CEA</th><th style="width:90px">SDG</th></tr></thead>
+    <tbody>${kpRows || '<tr><td colspan="7" style="text-align:center">—</td></tr>'}</tbody></table>
   <p style="font-size:11.5px;margin:4px 0 10px">Note: PO = Program Outcome (BAETE Version 3); Knowledge Profile = WK1–WK9; CEP = Complex Engineering Problem attributes (WP1–WP7); CEA = Complex Engineering Activity attributes (EA1–EA5).</p>
   ${part("B")}
   <h2>14. Course plan specifying content, COs, co-curricular activities (if any), teaching-learning and assessment strategy mapped with COs</h2>
