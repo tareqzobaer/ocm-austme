@@ -202,6 +202,11 @@ footer{border-top:1px solid var(--border);color:var(--muted);font-size:12.5px;te
 .pg-scale{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:600}
 .pg-scale input{width:70px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;color:var(--text);background:#fff}
 .doc-space{display:block}
+/* "New page" before a block: a forced break in print, the Word file and the PDF saved to OBE Drive. Placed
+   after the manual-layout rule above, whose page-break-before:auto it must outrank for headings and kept
+   blocks; the hidden guide copy turns it into a column break (one column = one page there). */
+.report-sheet .doc-newpage{page-break-before:always !important;break-before:page !important}
+.pg-clone .doc-newpage{break-before:column !important}
 .doc-space-ctl{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--muted);border-top:1px dashed #9ab;margin:2px 0;padding:2px 0}
 /* Page layout editor on: show the sheet as it will be exported — screen-only parts (.no-print: the
    "+ Add Method" / CSV buttons, ✕ delete cells, hints) are left out of every export, so they'd only
@@ -9125,10 +9130,13 @@ function exportDocWord(){
 function showDoc(d){ window._docSel = d; renderDocs(); }
 
 /* ---- Page layout aid (opt-in): approximate page-break guides + manual whitespace between blocks ----
-   Whitespace is stored per course (aust.docSpace[docKey][blockIndex] = mm, where the index is the
-   position among the document's top-level blocks) and rendered as a plain blank block before that
-   block — in the live view, Print, Word export and the PDF saved to OBE Drive alike, so it works even
-   where a converter ignores page-break rules. The guides are screen-only (.no-print). */
+   Stored per course as aust.docSpace[docKey][blockIndex], the index being the position among the
+   document's top-level blocks. A number is whitespace in mm, rendered as a plain blank block before that
+   block — in the live view, Print, Word export and the PDF saved to OBE Drive alike. "page" starts the
+   block on a new page instead (.doc-newpage, a forced break). Whitespace can only push a block to the
+   next page where the guide's page height matches the converter's: space that runs past a page end
+   carries on at the top of the next page. A forced break lands the block at the top of a page whatever
+   the page height. The guides are screen-only (.no-print). */
 const DOC_SPACE_STEP_MM = 10, MM_PX = 96/25.4;
 /* A paragraph that is nothing but one bold title (e.g. "3.3.2 ICT Hardware Resources") must stay on
    the same page as the table/box that follows it. Marked in JS rather than with :has() so the same
@@ -9165,8 +9173,18 @@ function docSpaceAdj(key, idx, deltaMm){
   const c = activeCourse(); if(!c) return;
   ensureAust(c);
   const m = c.aust.docSpace[key] = c.aust.docSpace[key] || {};
-  const v = deltaMm === 0 ? 0 : Math.max(0, Math.min(250, (m[idx]||0) + deltaMm));
+  const cur = typeof m[idx] === "number" ? m[idx] : 0;   // a new page before the block counts as no space
+  const v = deltaMm === 0 ? 0 : Math.max(0, Math.min(250, cur + deltaMm));
   if(v) m[idx] = v; else delete m[idx];
+  if(!Object.keys(m).length) delete c.aust.docSpace[key];
+  save(); renderDocs();
+}
+/* Starts block idx on a new page, or stops doing so. It replaces any space set before the block. */
+function docNewPage(key, idx){
+  const c = activeCourse(); if(!c) return;
+  ensureAust(c);
+  const m = c.aust.docSpace[key] = c.aust.docSpace[key] || {};
+  if(m[idx] === "page") delete m[idx]; else m[idx] = "page";
   if(!Object.keys(m).length) delete c.aust.docSpace[key];
   save(); renderDocs();
 }
@@ -9178,17 +9196,30 @@ function applyDocSpace(host, key, c, interactive){
   const map = (c.aust && c.aust.docSpace && c.aust.docSpace[key]) || {};
   [...host.children].forEach((el, i)=>{
     el.dataset.bi = i;
-    const mm = map[i] || 0;
+    const page = map[i] === "page", mm = typeof map[i] === "number" ? map[i] : 0;
     /* A screen-only block (.no-print) isn't in the export, so there is no space to set before it — unless
        some was set before this rule existed: then its control stays, so that space can still be reset. */
-    if(interactive && (mm > 0 || !el.classList.contains("no-print"))){
+    if(interactive && (mm > 0 || page || !el.classList.contains("no-print"))){
       const ctl = document.createElement("div");
       ctl.className = "doc-space-ctl no-print";
-      ctl.innerHTML = `<span>↕ space before this block: <b>${mm} mm</b></span>`
-        + `<button onclick="docSpaceAdj('${key}',${i},${DOC_SPACE_STEP_MM})">＋${DOC_SPACE_STEP_MM}</button>`
-        + `<button onclick="docSpaceAdj('${key}',${i},-${DOC_SPACE_STEP_MM})" ${mm? "":"disabled"}>−${DOC_SPACE_STEP_MM}</button>`
-        + `<button onclick="docSpaceAdj('${key}',${i},0)" ${mm? "":"disabled"}>reset</button>`;
+      const spaceTip = "Blank space within the page. Space that runs past the end of a page carries on at the top of the next page; to start this block on a new page, use New page.";
+      ctl.innerHTML = page
+        ? `<span>↕ before this block: <b>new page</b></span>`
+          + `<button onclick="docNewPage('${key}',${i})" title="Let this block follow on the same page again">no new page</button>`
+        : `<span>↕ space before this block: <b>${mm} mm</b></span>`
+          + `<button onclick="docSpaceAdj('${key}',${i},${DOC_SPACE_STEP_MM})" title="${spaceTip}">＋${DOC_SPACE_STEP_MM}</button>`
+          + `<button onclick="docSpaceAdj('${key}',${i},-${DOC_SPACE_STEP_MM})" ${mm? "":"disabled"}>−${DOC_SPACE_STEP_MM}</button>`
+          + `<button onclick="docSpaceAdj('${key}',${i},0)" ${mm? "":"disabled"}>reset</button>`
+          + `<button onclick="docNewPage('${key}',${i})" title="Start this block at the top of a new page: in print, the Word file and the PDF saved to OBE Drive, whatever their page height${mm? " (replaces the space set here)" : ""}">⤓ new page</button>`;
       host.insertBefore(ctl, el);
+    }
+    /* The class carries the break for print and the saved PDF (its rule outranks the manual-layout one);
+       the inline style for the Word file, whose export doesn't send this stylesheet. Written as attribute
+       text: through el.style the browser would store it as break-before, which Word does not read. */
+    if(page){
+      el.classList.add("doc-newpage");
+      const st = (el.getAttribute("style") || "").trim();
+      el.setAttribute("style", (st && !st.endsWith(";") ? st + ";" : st) + "page-break-before:always");
     }
     if(mm > 0){
       const sp = document.createElement("div");
@@ -9208,6 +9239,7 @@ function applyDocSpace(host, key, c, interactive){
 function pgCandidates(root){
   const out = [];
   [...root.children].forEach(ch=>{
+    if(ch.classList.contains("doc-space")){ out.push(ch); return; }   // blank space set before a block: a page can begin inside it
     if(ch.dataset.bi === undefined) return;
     out.push(ch);
     ch.querySelectorAll("tr, p, h2, h3, li").forEach(e=>out.push(e));
@@ -9250,19 +9282,36 @@ function drawPageGuides(){
     if(cc.length !== lc.length) return;
     const x0 = clone.getBoundingClientRect().left, sTop = sheet.getBoundingClientRect().top;
     let cur = 0;
+    const colOf = r => Math.floor((r.left - x0) / pageW + 0.02);
+    const line = (y, col, note) => {
+      const g = document.createElement("div");
+      g.className = "pg-guide no-print";
+      g.style.top = Math.round(y - sTop) + "px";
+      g.innerHTML = `<span>page ${col+1} starts here${note || ""}</span>`;
+      sheet.appendChild(g);
+      cur = col;
+    };
     cc.forEach((e, i)=>{
-      if(!e.getClientRects().length) return;      // hidden (.no-print) or empty: takes no part in pagination
-      const col = Math.floor((e.getBoundingClientRect().left - x0) / pageW + 0.02);
+      const rects = e.getClientRects();
+      if(!rects.length) return;      // hidden (.no-print) or empty: takes no part in pagination
+      /* Blank space that runs past the end of a page carries on at the top of the next one: the line goes
+         where that page begins inside the space, which shows the overflow rather than hiding it. */
+      if(e.classList.contains("doc-space")){
+        const top = lc[i].getBoundingClientRect().top;
+        let off = 0;
+        [...rects].forEach(r=>{
+          const col = colOf(r);
+          if(col > cur) line(top + off, col, off? " (inside the space set above the next block)" : "");
+          off += r.height;
+        });
+        return;
+      }
+      const col = colOf(e.getBoundingClientRect());
       if(col <= cur) return;
       const el = lc[i];
       const prev = el.previousElementSibling;
       const anchor = (prev && prev.classList.contains("doc-space-ctl")) ? prev : el;   // keep the line above the block's whitespace control
-      const g = document.createElement("div");
-      g.className = "pg-guide no-print";
-      g.style.top = Math.round(anchor.getBoundingClientRect().top - sTop) + "px";
-      g.innerHTML = `<span>page ${col+1} starts here</span>`;
-      sheet.appendChild(g);
-      cur = col;
+      line(anchor.getBoundingClientRect().top, col);
     });
   }catch(err){ console.warn("page guides:", err); }
   finally{ if(clone) clone.remove(); }
