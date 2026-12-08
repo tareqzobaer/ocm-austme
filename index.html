@@ -783,7 +783,7 @@ function ensureAust(c){
     });
   }
   a.spec = Object.assign({submitDate:"", other:""}, a.spec||{});
-  a.spec.slt = Object.assign({lecture:"42", active:"", reading:"", quiz:"", assign:"", finalPrep:"", finalExam:"3", total:"120"}, a.spec.slt||{});
+  a.spec.slt = Object.assign({lecture:"42", active:"", reading:"", quiz:"", assign:"", midPrep:"", finalPrep:"", midExam:"", finalExam:"3", total:"120"}, a.spec.slt||{});   // midPrep/midExam: the AUST template's Midterm rows (B.2 and C)
   if(!Array.isArray(a.spec.topics)) a.spec.topics = [];
   a.spec.topics.forEach(t=>{ if(!Array.isArray(t.cos)) t.cos = []; if(!Array.isArray(t.tla)) t.tla = []; if(!Array.isArray(t.res)) t.res = []; if(!Array.isArray(t.resExcl)) t.resExcl = []; if(!Array.isArray(t.tlaExcl)) t.tlaExcl = []; });   // topic -> related CO ids, topic-specific activities, planned resources, per-topic deselections (T&L Section's topic-wise plan)
   if(a.fw===undefined) a.fw = (inst().defaults.fw==="v3")? "v3" : "v2.2";
@@ -1348,7 +1348,7 @@ function updateFileChip(){
   }
   const menu = items => window._fileMenuOpen? `<div class="file-menu">${items}</div>` : "";
   const mi = (label, action, cls) => `<button class="${cls||""}" onclick="window._fileMenuOpen=false;${action}">${label}</button>`;
-  const start = mi("⇄ Start from a Version 2.2 Course Outline…","startFromV22()","sep");
+  const start = mi("⇄ Start from an Existing Course Outline…","startFromV22()","sep");
   const common = mi("⬇ Export ALL Courses (JSON)","exportAll()") + `<label class="mi-file">⬆ Import JSON…<input type="file" accept=".json" style="display:none" onchange="window._fileMenuOpen=false;importJSON(this)"></label>`;
   /* Google Drive rides in every state of the menu. Where it cannot work — the offline copy on
      disk — the item stays visible and says why, rather than vanishing. */
@@ -1647,7 +1647,7 @@ function renderDashboard(){
       <p class="hint">This app helps you manage a course from the OBE perspective: define Course Outcomes (COs), map them to Program Outcomes (POs), plan CO-based assessments, enter marks, and get CO/PO attainment automatically — ready for accreditation evidence (BAETE / Washington Accord).</p>
       <p>Start by adding your first course.</p>
       <div class="btn-row"><button class="btn" onclick="openNewCourse()">+ Add a Course</button>
-      <button class="btn secondary" onclick="startFromV22()" title="Paste §13 and §14 from your existing Version 2.2 outline and convert them to Version 3">⇄ Start from a Version 2.2 Course Outline</button>
+      <button class="btn secondary" onclick="startFromV22()" title="Read your Word Course Outline / Specification (.docx), import the CO table (CSV) or type §13 and §14 — a Version 2.2 outline is then converted to Version 3">⇄ Start from an Existing Course Outline</button>
       ${demoButtons()}</div>
       <p style="font-size:12px;color:var(--muted);margin:10px 0 0">The demonstration courses stay available later from <b>Data &amp; Backup → File &amp; Backups</b>, where they can also be removed in one click.</p></div>`;
     return;
@@ -1728,7 +1728,7 @@ function renderDashboard(){
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:18px">
       <div class="btn-row" style="margin:0">
         <button class="btn secondary" onclick="duplicateForNewSemester()">⟳ Duplicate for New Semester (CQI)</button>
-        <button class="btn secondary" onclick="startFromV22()" title="Paste §13 and §14 from an existing Version 2.2 outline and convert them to Version 3 as a new course">⇄ Start from a Version 2.2 Course Outline</button>
+        <button class="btn secondary" onclick="startFromV22()" title="${IS_EMBED? "Fill this offering from an earlier offering on the OBE Drive or from your Word Course Outline / Specification (.docx) — a Version 2.2 outline is then converted to Version 3 in this offering" : "Read your Word Course Outline / Specification (.docx), import the CO table (CSV) or type §13 and §14 — a Version 2.2 outline is then converted to Version 3 as a new course"}">⇄ Start from an Existing Course Outline</button>
       </div>
       <button class="btn secondary danger" onclick="deleteCourse()">Delete This Course</button>
     </div>
@@ -2174,7 +2174,7 @@ function renderCOs(){
     <h2>Course Outcomes (COs)</h2>
     ${gapNotice(c,"wording")}
     <p class="hint">Write measurable CO statements using observable action verbs, choose the Bloom's Taxonomy (BT) Domain, and set the matching Level. A statement opening with a non-measurable verb (know, understand, appreciate, be aware of…) triggers a warning with observable alternatives. Edits save automatically.</p>
-    <div class="btn-row no-print" style="margin:0 0 8px"><button class="btn secondary small" onclick="exportCourseCOs()" title="One row per CO — statement, PO, domain and level, WK/WP/EA and SDG numbers — the same columns as the Start from a Version 2.2 Course Outline template">⬇ Export CO table (CSV)</button></div>
+    <div class="btn-row no-print" style="margin:0 0 8px"><button class="btn secondary small" onclick="exportCourseCOs()" title="One row per CO — statement, PO, domain and level, WK/WP/EA and SDG numbers — the same columns as the Start from an Existing Course Outline template">⬇ Export CO table (CSV)</button></div>
     <div class="tbl-wrap"><table class="tbl">
       <thead><tr><th>#</th><th style="min-width:300px">CO Statement</th><th>BT Domain</th><th>Level</th><th>${fwV3(c)? `Mapped POs <span style="font-weight:400" title="The PO Indicators ticked for each mapped PO — set them in the PO Indicators card below">· Indicators</span>` : "Mapped POs"}</th><th></th></tr></thead>
       <tbody>${coRows || `<tr><td colspan="6" class="empty">No COs yet — add your first CO below.</td></tr>`}</tbody>
@@ -5887,7 +5887,7 @@ function comodFrameworkTransition(){
   save(); renderCOs(); toast("Transition rows drafted — set the Version 3 POs on the Modification side");
 }
 
-/* ===== Start from a Version 2.2 Course Outline =====
+/* ===== Start from an Existing Course Outline =====
    A teacher who has never used OCM has their Version 2.2 COs in a Word outline, not here.
    Building the whole old course in OCM just to migrate it would be wasted work: the only
    inputs a migration needs are §13 (CO, PO, Bloom) and §14 (K, P, A). So: paste those two
@@ -5923,7 +5923,7 @@ const PO_STMT_V3 = {
   12: "Demonstrate knowledge and understanding of the competences necessary to transform opportunities and ideas into a new business."
 };
 
-/* ===== Start from a Version 2.2 Course Outline — the CO table =====
+/* ===== Start from an Existing Course Outline — the CO table =====
    One row per CO, numbers only: PO 1–12, BT Domain C/A/P with its level, Knowledge Profile,
    Complex Problem Solving and Complex Engineering Activities as attribute numbers, SDG goal
    numbers (Version 3 files only). The same columns serve a Version 2.2 and a Version 3 outline;
@@ -6035,6 +6035,624 @@ function importCOTable(input){
   rd.readAsText(f);
 }
 function exportCOTable(){ downloadFile("CO_table_"+(v22State().meta.code||"course").replace(/\s+/g,"_")+".csv", coRowsCSV(v22State().rows), "text/csv"); }
+/* ===== Start from the Word files: a Course Outline and/or a Course Specification (.docx) =====
+   The teacher picks the files on their own computer. They are read in this browser and never
+   uploaded or kept (the OBE File Manager stores only PDFs). A .docx is a zip of XML; its tables
+   are found by their headings and column headings, not by position or section number, so a file
+   saved by another program, or one whose sections were renumbered, still reads. The course
+   information and the CO table fill as from any other source; everything else read is held in
+   v22State().word and written into the course when it is built (v22ApplyWord()).
+   Not read: the Assessment Blueprint (Specification §5.1), whose numbers are marks rather than
+   shares and do not say which questions were optional; the Assessment Method column of §3.1,
+   which OCM fills from the Assessments Section; dates and signatures, which belong to the offering
+   the file was written for; and §6.1 from a file of another semester (it comes from the last
+   Course Report). Two files may be of different semesters: the newer one gives the CO wording,
+   POs and levels, and every CO that differs between them is listed for the teacher to check. */
+const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+/* One part of a .docx, as text. Sizes come from the zip's central directory, which is right even
+   when a program leaves them out of the local headers. */
+async function docxPart(file, part){
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  if(buf.length>=8 && dv.getUint32(0,false)===0xD0CF11E0) throw new Error("this is an older Word file (.doc) — open it in Word and save it as .docx");
+  if(buf.length<22 || dv.getUint32(0,true)!==0x04034b50) throw new Error("this is not a Word (.docx) file");
+  let eocd = -1;
+  for(let i=buf.length-22; i>=Math.max(0, buf.length-22-65535); i--) if(dv.getUint32(i,true)===0x06054b50){ eocd = i; break; }
+  if(eocd<0) throw new Error("this is not a Word (.docx) file");
+  const dec = new TextDecoder();
+  let p = dv.getUint32(eocd+16,true);
+  for(let k=dv.getUint16(eocd+10,true); k>0 && p+46<=buf.length && dv.getUint32(p,true)===0x02014b50; k--){
+    const method = dv.getUint16(p+10,true), size = dv.getUint32(p+20,true), off = dv.getUint32(p+42,true);
+    const nlen = dv.getUint16(p+28,true), name = dec.decode(buf.subarray(p+46, p+46+nlen));
+    p += 46 + nlen + dv.getUint16(p+30,true) + dv.getUint16(p+32,true);
+    if(name!==part) continue;
+    const start = off + 30 + dv.getUint16(off+26,true) + dv.getUint16(off+28,true);
+    const data = buf.subarray(start, start+size);
+    if(method===0) return dec.decode(data);
+    if(method!==8) throw new Error("this Word file is stored in a way OCM cannot read");
+    if(typeof DecompressionStream==="undefined") throw new Error("this browser cannot read Word files — use a recent Chrome, Edge or Firefox");
+    return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  }
+  throw new Error("this is not a Word (.docx) file");
+}
+/* A paragraph's text: runs, tabs as spaces, line breaks kept. Text boxes and the copies Word keeps
+   for older readers (mc:Fallback) are skipped, as are property elements (tab stops live there). */
+function docxText(el){
+  let s = "";
+  (function go(n){
+    for(const c of n.children){
+      const ln = c.localName;
+      if(ln==="Fallback" || ln==="txbxContent" || ln==="tabs" || /Pr$/.test(ln)) continue;
+      if(c.namespaceURI===W_NS){
+        if(ln==="t"){ s += c.textContent; continue; }
+        if(ln==="tab"){ s += " "; continue; }
+        if(ln==="br" || ln==="cr"){ s += "\n"; continue; }
+        if(ln==="noBreakHyphen"){ s += "-"; continue; }
+      }
+      go(c);
+    }
+  })(el);
+  return s.replace(/[    ]/g," ").split("\n").map(x=>x.replace(/[ \t]+/g," ").trim()).filter(Boolean).join("\n");
+}
+const docxKids = (el, name) => Array.from(el.children).filter(c=>c.namespaceURI===W_NS && c.localName===name);
+const docxVal = el => el? (el.getAttributeNS(W_NS,"val") || "") : "";
+/* The body in order: non-empty paragraphs and tables (content controls opened up). */
+function docxBlocks(xml){
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const body = doc.getElementsByTagNameNS(W_NS,"body")[0];
+  if(!body || doc.getElementsByTagName("parsererror").length) throw new Error("the document could not be read");
+  const out = [];
+  (function walk(n){
+    for(const c of n.children){
+      if(c.namespaceURI!==W_NS) continue;
+      if(c.localName==="p"){ const t = docxText(c); if(t) out.push({ type:"p", text:t }); }
+      else if(c.localName==="tbl") out.push({ type:"tbl", rows:docxRows(c) });
+      else if(c.localName==="sdt" || c.localName==="sdtContent" || c.localName==="customXml") walk(c);
+    }
+  })(body);
+  return out;
+}
+/* A table as rows of grid cells: a cell spanning n columns fills n places (the copies marked span),
+   and a vertically merged continuation (vm "cont") holds no text of its own. */
+function docxRows(tbl){
+  const cellsOf = tr => { const out = []; (function go(n){ for(const c of n.children){ if(c.namespaceURI!==W_NS) continue;
+    if(c.localName==="tc") out.push(c); else if(c.localName==="sdt" || c.localName==="sdtContent" || c.localName==="customXml") go(c); } })(tr); return out; };
+  const inBox = (p, tc) => { for(let a=p.parentNode; a && a!==tc; a=a.parentNode) if(a.localName==="txbxContent") return true; return false; };
+  return docxKids(tbl,"tr").map(tr=>{
+    const row = [];
+    const trPr = docxKids(tr,"trPr")[0];
+    for(let i=+docxVal(trPr && docxKids(trPr,"gridBefore")[0])||0; i>0; i--) row.push({ text:"", paras:[], vm:null, span:false });
+    cellsOf(tr).forEach(tc=>{
+      const pr = docxKids(tc,"tcPr")[0];
+      const vmEl = pr && docxKids(pr,"vMerge")[0];
+      const vm = vmEl? (docxVal(vmEl)==="restart"? "restart" : "cont") : null;
+      const paras = vm==="cont"? [] : Array.from(tc.getElementsByTagNameNS(W_NS,"p")).filter(p=>!inBox(p,tc)).map(docxText).filter(Boolean);
+      const cell = { text:paras.join("\n"), paras, vm, span:false };
+      row.push(cell);
+      for(let s=(+docxVal(pr && docxKids(pr,"gridSpan")[0])||1)-1; s>0; s--) row.push(Object.assign({}, cell, { span:true }));
+    });
+    return row;
+  });
+}
+/* --- Finding things in the blocks --- */
+const WORD_NUM = "^\\s*(?:\\d+(?:\\.\\d+)*\\.?\\s*)?";   // an optional section number: "1.", "1.1", "17.2."
+/* Template placeholders — "[To be entered for next offering…]", "[To be stated by instructor]" — are
+   instructions to the teacher, not values: dropped wherever paragraph text is read. */
+const wordUnbracket = s => String(s||"").replace(/\[[^\]]*\]/g,"").replace(/[ \t]+/g," ").trim();
+/* "1.1 Course Title: X" → { i, v:"X" } — the label as a pattern, a number before it optional. */
+function wordField(B, label){
+  const re = new RegExp(WORD_NUM+"(?:"+label+")\\s*[:：]\\s*([\\s\\S]*)$", "i");
+  for(let i=0; i<B.length; i++){ if(B[i].type!=="p") continue; const m = re.exec(B[i].text); if(m) return { i, v:wordUnbracket(m[1]) }; }
+  return null;
+}
+const wordHeading = (B, re) => B.findIndex(b=>b.type==="p" && re.test(b.text));
+/* The paragraphs after block i, up to a table or a paragraph matching stop. */
+function wordParasAfter(B, i, stop){
+  const out = [];
+  for(let k=i+1; k<B.length && B[k].type==="p"; k++){ if(stop && stop.test(B[k].text)) break; const t = wordUnbracket(B[k].text); if(t) out.push(t); }
+  return out;
+}
+/* The table just after the paragraph matching re (an introductory line or two may come between). */
+function wordTableAfter(B, re){
+  const i = wordHeading(B, re); if(i<0) return null;
+  for(let k=i+1; k<B.length && k<=i+3; k++) if(B[k].type==="tbl") return B[k].rows;
+  return null;
+}
+const wordCell = (row, j) => (j>=0 && row[j] && !row[j].span)? row[j].text.trim() : "";
+const wordParas = (row, j) => (j>=0 && row[j] && !row[j].span)? row[j].paras : [];
+/* Column headings: the rows above the first data row, joined per column, in lower case. */
+function wordHeads(rows, h){
+  const n = Math.max(0, ...rows.map(r=>r.length));
+  return Array.from({length:n}, (_,j)=>{
+    const parts = [];
+    rows.slice(0,h).forEach(r=>{ const t = r[j] && r[j].text.replace(/\s+/g," ").trim(); if(t && parts.indexOf(t)<0) parts.push(t); });
+    return parts.join(" ").toLowerCase().replace(/[’‘`]/g,"'");
+  });
+}
+function wordSplit(rows, isData){
+  let h = 0; while(h<rows.length && !isData(rows[h])) h++;
+  return (h && h<rows.length)? { head:wordHeads(rows,h), data:rows.slice(h).filter(isData) } : null;
+}
+const wordNumRow = r => /^(?:CL?O\s*-?\s*)?\d{1,2}\.?$/i.test(wordCell(r,0));   // "1", "CO1", "CLO1" (Version 3 unified template)
+const wordNA = s => /^\s*(?:n\s*\/\s*a|na|nil|none|not applicable|-+|—)\s*\.?\s*$/i.test(String(s||""))? "" : String(s||"").trim();
+const wordNorm = s => String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"");
+function wordCode(s){ const m = /([A-Za-z]{2,5})\s*-?\s*(\d{3,4}[A-Za-z]?)/.exec(String(s||"")); return m? m[1].toUpperCase()+" "+m[2] : ""; }
+const wordCodeKey = s => String(s||"").replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+function wordCredit(s){ const t = String(s||"").trim(), n = parseFloat(t); return (/^\d/.test(t) && isFinite(n))? String(n) : t; }
+/* "Spring 2025", "Fall 25" → a key that sorts by time, and the name with a four-digit year. */
+function wordSemKey(s){
+  const m = /\b(spring|summer|fall|autumn)\b[\s,'’-]*(\d{4}|\d{2})(?!\d)/i.exec(String(s||"")); if(!m) return null;
+  const y = m[2].length===2? 2000 + +m[2] : +m[2], t = /^sp/i.test(m[1])? 1 : /^su/i.test(m[1])? 2 : 3;
+  return { key:y*10+t, name:["","Spring","Summer","Fall"][t]+" "+y };
+}
+/* Which document this is, from its own title line. */
+function wordKind(B){
+  const lines = [];
+  B.slice(0,15).forEach(b=>{ if(b.type==="p") lines.push(b.text); else b.rows.forEach(r=>r.forEach(c=>{ if(!c.span) lines.push(c.text); })); });
+  for(const l of lines.join("\n").split("\n")){
+    if(/^\s*course\s+outline\b/i.test(l)) return "outline";
+    if(/^\s*course\s+specifications?\b/i.test(l)) return "spec";
+    if(/^\s*course\s+report\b/i.test(l)) return "report";
+  }
+  return "";
+}
+/* POs as numbers ("1, 3", "PO1–PO3", "PLO2"), or as the older letters a–l. */
+function wordPOs(t){
+  t = String(t||"");
+  if(/\d/.test(t)) return numsIn(t.replace(/\bP?L?O\s*-?\s*(?=\d)/gi,""), N_PO);
+  const out = [];
+  t.replace(/(?:^|[^a-z])([a-l])(?![a-z])/gi, (m,x)=>{ const k = x.toLowerCase().charCodeAt(0)-96; if(out.indexOf(k)<0) out.push(k); return m; });
+  return out.sort((a,b)=>a-b);
+}
+/* The CO table of either document: CO number, statement, POs, the level under C/A/P (or "C3" in one
+   column), and the delivery methods where the table has them (Specification §3.1). */
+function wordCOs(rows){
+  const s = rows && wordSplit(rows, wordNumRow); if(!s) return null;
+  const H = s.head;
+  const cSt = H.findIndex((x,j)=>j>0 && /statement|\bcl?os?\b|outcome/.test(x) && !/\bpl?os?\b|\bno\b|number/.test(x));
+  const cPO = H.findIndex(x=>/\bpl?os?\b|program(?:me)?\s+outcome/.test(x));
+  const dom = d => H.findIndex(x=>new RegExp("(?:^|\\s)(?:"+d+")$").test(x));
+  const cC = dom("c|cognitive"), cA = dom("a|affective"), cP = dom("p|psychomotor");
+  const cLv = (cC<0 && cA<0 && cP<0)? H.findIndex(x=>/bloom|taxonomy|domain|level/.test(x)) : -1;
+  const cDel = H.findIndex(x=>/delivery|activit/.test(x));
+  if(cSt<0 || cPO<0 || (cC<0 && cA<0 && cP<0 && cLv<0)) return null;
+  const notes = [], letters = [];
+  const cos = s.data.map(row=>{
+    const n = parseInt(wordCell(row,0).replace(/\D/g,""),10);
+    const poTxt = wordCell(row,cPO), po = wordPOs(poTxt);
+    if(po.length && !/\d/.test(poTxt)) letters.push(n);
+    let d = "", lvl = "";
+    if(cLv>=0){
+      const t = wordCell(row,cLv), m = /\b([CAP])\s*-?\s*(\d)/i.exec(t);
+      if(m){ d = m[1].toUpperCase(); lvl = m[2]; }
+      else { const b = BLOOMS.findIndex(x=>new RegExp("\\b"+x.slice(0,5),"i").test(t)); if(b>=0){ d = "C"; lvl = String(b+1); } }
+    } else {
+      const doms = [];
+      [["C",cC],["A",cA],["P",cP]].forEach(([k,j])=>{ const ds = wordCell(row,j).match(/\d/g); if(ds){ doms.push(k); if(!d){ d = k; lvl = String(Math.max(...ds.map(Number))); } } });
+      if(doms.length>1) notes.push(`CO${n}: levels are given under more than one domain (${doms.join(", ")}) — ${d} was used.`);
+    }
+    return { n, statement:wordParas(row,cSt).join(" ").replace(/\s+/g," ").trim(), po, dom:d||"C", lvl,
+             delivery: cDel>=0? wordActivities(wordParas(row,cDel)) : null };
+  }).filter(c=>c.n>0);
+  if(letters.length) notes.push(`The POs of CO${letters.join(", CO")} are written as letters; they were read as numbers (a = 1 … l = 12).`);
+  return cos.length? { cos, notes, del:cDel>=0 } : null;
+}
+/* Outline §14 (§13b in the Version 3 unified template): K/P/A per CO, written "K3", "P1, P3",
+   "WK1–WK4" or as bare numbers, and SDGs ("SDG 12") where the table has a column for them. */
+function wordKPA(rows){
+  const s = rows && wordSplit(rows, wordNumRow); if(!s) return null;
+  const col = re => s.head.findIndex(x=>re.test(x));
+  const cK = col(/knowledge/), cP = col(/problem|\bcep\b|\bwp\b/), cA = col(/activit|\bcea\b|\bea\b/), cS = col(/\bsdgs?\b|sustainable/);
+  if(cK<0 && cP<0 && cA<0) return null;
+  const nums = (t,max) => numsIn(String(t||"").replace(/\b(?:W?K|W?P|E?A|SDGs?)\s*-?\s*(?=\d)/gi,""), max);
+  const map = {}; let v3 = false;
+  s.data.forEach(r=>{
+    const n = parseInt(wordCell(r,0).replace(/\D/g,""),10), t = [wordCell(r,cK), wordCell(r,cP), wordCell(r,cA), wordCell(r,cS)];
+    if(/\b(?:WK|WP|EA)\s*\d/i.test(t.join(" "))) v3 = true;
+    map[n] = { wk:nums(t[0],9), wp:nums(t[1],7), ea:nums(t[2],5), sdg:nums(t[3],17) };
+    if(map[n].sdg.length) v3 = true;   // SDGs belong to Version 3 only
+  });
+  return { map, v3 };
+}
+/* Names as teachers write them → OCM's own activity, only where the two are plainly the same
+   activity. Anything else stays as written: it still prints on the Specification, but the
+   recommender and the alignment checks do not know it. */
+const WORD_TLA_ALIAS = [
+  [/^(?:traditional\s+)?(?:class\s*room\s+)?lectures?(?:\s+(?:method|class|session)s?)?$/i, "Traditional classroom lecture"],
+  [/think\W*pair\W*share|^tps$/i, "Think-pair-share"],
+  [/brain\s*storm/i, "Brainstorming & concept generation"],
+  [/^(?:tutorials?|worked\s+examples?|(?:analytical\s+|guided\s+|in.?class\s+)?problem[\s-]*solving(?:\s+(?:session|class|exercise)s?)?)$/i, "Worked examples & tutorial problem solving"],
+  [/^(?:in.?class\s+)?group\s+discussions?$/i, "In-class group discussion"],
+  [/flipped\s+class/i, "Flipped classroom"],
+  [/^case\s+stud(?:y|ies)/i, "Case study analysis"],
+  [/^simulations?$|virtual\s+lab/i, "Simulation / virtual lab"],
+  [/guest\s+lecture|industry\s+talk/i, "Guest lecture / industry talk"],
+  [/(?:field|site|industrial)\s+(?:visit|tour)/i, "Field visit / site tour"],
+  [/project[\s-]*based\s+learning|^pbl$/i, "Project-based learning (PBL)"],
+  [/^concept\s+map(?:s|ping)?$/i, "Concept mapping"],
+  [/one[\s-]*minute\s+paper/i, "One-minute paper"],
+  [/peer\s+instruction/i, "Peer instruction with concept questions"],
+  [/jigsaw/i, "Jigsaw cooperative learning"],
+  [/debate/i, "Structured debate"],
+  [/role[\s-]*play/i, "Role play (professional scenario)"],
+  [/just[\s-]*in[\s-]*time|\bjitt\b/i, "Just-in-time teaching (JiTT)"],
+  [/^(?:lab(?:oratory)?\s+)?experiments?$|^laboratory\s+(?:work|class)/i, "Laboratory experiment"],
+];
+function wordMatchActivity(name){
+  const pool = tlaPool(), k = wordNorm(name);
+  const hit = pool.find(a=>wordNorm(a.n)===k); if(hit) return hit.n;
+  const al = WORD_TLA_ALIAS.find(([re])=>re.test(String(name).trim()));
+  return (al && pool.some(a=>a.n===al[1]))? al[1] : null;
+}
+/* A delivery-methods cell as a list: one per line, bullet, comma or semicolon (commas inside
+   brackets kept). */
+function wordActivities(paras){
+  const out = [];
+  (paras||[]).join("\n").split(/[\n;]|,(?![^(]*\))/).forEach(x=>{
+    const t = x.replace(/^[\s\-–—•·*▪◦○●➢✓>]+/,"").replace(/[\s.,;:]+$/,"").replace(/\s+/g," ").trim();
+    if(t && out.indexOf(t)<0) out.push(t);
+  });
+  return out;
+}
+/* The teachers and their contacts. Version 2.2 (§11): a table under the heading, one teacher per
+   cell — name, then "Room:", "E-mail:", "Office Hours:" lines. Version 3 unified template (§6
+   "Course Teacher/Instructor :"): one line, parts split by semicolons — "Dr. X, Assistant Professor,
+   Department of …; Room: …; E-mail: …". A name is what comes before its first comma; a line that is
+   not a contact starts the next teacher only once the current one has a contact (so a designation
+   line under a name is passed over). */
+function wordInstructors(B){
+  const x = wordField(B, "(?:name\\s+of\\s+the\\s+)?(?:course\\s+)?(?:teacher\\s*\\/\\s*)?instructors?[^:：]*");
+  if(!x) return [];
+  let units = [];
+  if(!x.v && B[x.i+1] && B[x.i+1].type==="tbl") B[x.i+1].rows.forEach(r=>r.forEach(c=>{ if(!c.span && c.paras.length) units.push(c.paras); }));
+  else units = [[x.v].concat(wordParasAfter(B, x.i, /^\s*\d+[a-z]?[.)]\s/i)).filter(Boolean)];
+  const KEY = [["name",/^name/i],["room",/^room/i],["phone",/^(?:phone|mobile|cell|tel)/i],["email",/mail/i],["consult",/office\s*hours?|consultation|counsel/i]];
+  const people = [];
+  units.forEach(ps=>{
+    let p = null;
+    ps.join("\n").split(/[\n;]/).map(wordUnbracket).filter(Boolean).forEach(part=>{
+      const m = /^([A-Za-z][A-Za-z .\-]{0,24}?)\s*[:：]\s*(.*)$/.exec(part);
+      const k = m && KEY.find(([,re])=>re.test(m[1].trim()));
+      if(k && k[0]!=="name"){ if(p && !p[k[0]] && m[2].trim()) p[k[0]] = m[2].trim(); return; }
+      const name = (k? m[2] : part).split(",")[0].trim();
+      if(!name) return;
+      if(!p || (k && p.name) || ["room","phone","email","consult"].some(f=>p[f])){ p = { name }; people.push(p); }
+    });
+  });
+  return people;
+}
+function wordReadOutline(B){
+  const f = label => { const x = wordField(B, label); return x? x.v.split("\n")[0].trim() : ""; };
+  const r = { kind:"outline", notes:[] };
+  /* Labels of both templates: Version 2.2 ("2. Code:", "3. Credit hours:", "4. Level: 3; Term: 1",
+     "12. Semester Offered:") and the Version 3 unified one ("1. Course No./Course Code :",
+     "8. Credit Value :", "4. Year/Semester : 4th Year, 1st Semester", "5. Academic Session :"). */
+  r.code = wordCode(f("(?:course\\s+no\\.?\\s*\\/\\s*)?(?:course\\s+)?code(?:\\s*(?:&|and)\\s*section)?|course\\s+no\\.?"));
+  r.title = f("(?:course\\s+)?title");
+  r.credit = wordCredit(f("credits?(?:\\s*(?:hours?|value))?"));
+  r.sem = wordSemKey(f("semester(?:\\s+offered)?|academic\\s+session|session"));
+  const lv = wordField(B, "level(?:\\s*\\/\\s*term)?|year\\s*\\/\\s*(?:semester|term)");
+  const lt = lv && (/(\d)\D{0,12}?term\W{0,3}(\d)/i.exec(lv.v) || /(\d)(?:st|nd|rd|th)?\s*year\W+(\d)(?:st|nd|rd|th)?\s*(?:semester|term)/i.exec(lv.v) || /^(\d)\s*[\/\-–]\s*(\d)\b/.exec(lv.v));
+  r.levelTerm = lt? "Level "+lt[1]+"/Term "+lt[2] : "";
+  const o = r.outline = { level: (lv && /year/i.test(lv.v))? lv.v.split("\n")[0] : (r.levelTerm || (lv? lv.v.split("\n")[0] : "")),
+    faculty:f("faculty"), dept:f("department"), programme:f("program(?:me)?"), synopsis:"",
+    type:f("type\\s+of\\s+(?:the\\s+)?course[^:：]*|course\\s+type[^:：]*"), prereq:f("pre-?\\s*requisites?[^:：]*"), refsReq:"", refsRec:"" };
+  const sy = wordField(B, "(?:course\\s+)?synopsis[^:]*");
+  if(sy) o.synopsis = [sy.v].concat(wordParasAfter(B, sy.i, new RegExp(WORD_NUM+"(?:type\\s+of\\s+(?:the\\s+)?course|pre-?\\s*requisite|name\\s+of\\s+the)", "i"))).filter(Boolean).join("\n");
+  r.people = wordInstructors(B);
+  r.inst = r.people.map(p=>p.name).join(" & ");
+  r.co = wordCOs(wordTableAfter(B, /mapping\s+of\s+course\s+outcomes?|cos?\b.*\bpos?\b.*bloom/i))
+      || B.filter(b=>b.type==="tbl").map(b=>wordCOs(b.rows)).find(Boolean) || null;
+  r.kpa = wordKPA(wordTableAfter(B, /knowledge\s+profile/i))
+      || B.filter(b=>b.type==="tbl").map(b=>wordKPA(b.rows)).find(Boolean) || null;
+  const mt = wordTableAfter(B, /assessment\s+methods?|percentages?\s+of\s+assessment/i);
+  if(mt && mt.length>1){
+    const H = wordHeads(mt,1), cN = H.findIndex(x=>/method|assessment|component/.test(x)), cP = H.findIndex(x=>/percent|%|weight/.test(x));
+    if(cN>=0 && cP>=0) r.methods = mt.slice(1).map(x=>({ name:wordCell(x,cN), pct:(wordCell(x,cP).match(/\d+(?:\.\d+)?/)||[""])[0] })).filter(x=>x.name && !/^total$/i.test(x.name));
+  }
+  /* The Version 3 unified template writes the shares as text under "Marks Distribution":
+     "Class Performance — 10%; Quiz (3 Quizzes) — 20%" (a group's own share in brackets is skipped). */
+  const md = r.methods && r.methods.length? -1 : wordHeading(B, /marks\s+distribution/i);
+  if(md>=0){
+    const txt = [wordUnbracket(B[md].text.replace(/^[^:：]*[:：]?/,""))].concat(wordParasAfter(B, md, /^\s*\d+\)|^\s*part\s+[a-z]\b|learning\s+materials?/i)).join("\n");
+    const found = [];
+    txt.replace(/([A-Za-z][A-Za-z0-9 .&\/'’-]*?(?:\s*\([^)%]*\))?)\s*(?:[:—–]|\s-)\s*(\d+(?:\.\d+)?)\s*%/g, (m,name,pct)=>{ found.push({ name:name.replace(/\s+/g," ").trim(), pct }); return m; });
+    if(found.length){
+      r.methods = found; r.methodsFromText = true;
+      const sum = found.reduce((s,x)=>s+parseFloat(x.pct),0);
+      if(Math.abs(sum-100)>0.01) r.notes.push(`The assessment shares read from the text of the Marks Distribution add up to ${sum}%, not 100% — check §15 of the Course Outline after building.`);
+    }
+  }
+  /* Version 2.2 §16 "Week wise distribution", or the Version 3 unified §14 "Course plan" — whose
+     rows also give each week's teaching-learning strategy and its CLOs (kept in r.plan for
+     wordCombine(), which turns them into delivery methods when no Specification gives them). */
+  const wk = wordTableAfter(B, /week\s*-?\s*wise|weekly\s+(?:plan|distribution|schedule)|course\s+plan/i)
+      || (B.find(b=>b.type==="tbl" && b.rows.length>1 && /week/i.test(b.rows[0].map(c=>c.text).join(" ")) && /topic|content/i.test(b.rows[0].map(c=>c.text).join(" "))) || {}).rows;
+  const ws = wk && wordSplit(wk, x=>/^(?:week\s*)?\d{1,2}(?:\s*[-–&,]\s*\d{1,2})?\.?$/i.test(wordCell(x,0)));
+  if(ws){
+    const cT = ws.head.findIndex(x=>/topic|content/.test(x)), cM = ws.head.findIndex(x=>/assess/.test(x));
+    const cTL = ws.head.findIndex(x=>/teaching|learning\s+strateg|delivery/.test(x)), cCO = ws.head.findIndex((x,j)=>j!==cT && /\bcl?os?\b|outcome/.test(x));
+    if(cT>=0){
+      r.weeks = []; r.plan = []; const over = [];
+      ws.data.forEach(x=>{
+        const v = { t:wordParas(x,cT).join("\n"), m:wordParas(x,cM).join("\n") };
+        numsIn(wordCell(x,0).replace(/week/i,""), 30).forEach(w=>{ if(w<=14) r.weeks[w-1] = { t:v.t, m:v.m }; else over.push(w); });
+        if(cTL>=0 && cCO>=0) r.plan.push({ cos:numsIn(wordCell(x,cCO).replace(/\bCL?O\s*-?\s*(?=\d)/gi,""), 30), acts:wordActivities(wordParas(x,cTL)) });
+      });
+      if(over.length) r.notes.push(`The weekly plan has rows for week ${over.join(", ")}; OCM's plan has 14 weeks, so ${over.length>1? "they were" : "it was"} not read.`);
+    }
+  }
+  /* Version 3 unified §16 "Learning Materials": 1) Recommended Readings → required textbooks;
+     2) Supplementary Readings and 3) Others → recommended references. */
+  const lm = wordHeading(B, new RegExp(WORD_NUM+"learning\\s+materials?", "i"));
+  if(lm>=0){
+    const sec = { req:[], rec:[] }; let cur = null;
+    wordParasAfter(B, lm, /^\s*(?:prepared|checked|approved)\b/i).forEach(l=>{
+      const h = /^\s*\d+[.)]\s*(recommended|required|text\s*books?|supplementary|additional|references?|others?)\b[^:：]*[:：]?\s*(.*)$/i.exec(l);
+      if(h){ cur = /^(recommended|required|text)/i.test(h[1])? "req" : "rec"; const rest = wordNA(h[2]); if(rest) sec[cur].push(rest); return; }
+      if(cur) sec[cur].push(l);
+    });
+    o.refsReq = wordNA(sec.req.join("\n")); o.refsRec = wordNA(sec.rec.join("\n"));
+  }
+  const notHere = [[/^\s*\d+[a-z]?\.?\s*rationale\b/i,"Rationale of the Course"],[/^\s*\d+[a-z]?\.?\s*course\s+objectives?\b/i,"Course Objectives"]].filter(([re])=>wordHeading(B,re)>=0).map(([,l])=>l);
+  if(notHere.length) r.notes.push(`Not read from the Course Outline: ${notHere.join(" and ")} — OCM's Course Outline has no place for ${notHere.length>1? "them" : "it"}.`);
+  const rf = lm>=0? -1 : wordHeading(B, new RegExp(WORD_NUM+"(?:references?|text\\s*books?)\\b", "i"));
+  if(rf>=0){
+    const own = /[:：]\s*(.+)$/.exec(B[rf].text);
+    const req = (own? [own[1]] : []).concat(wordParasAfter(B, rf, new RegExp(WORD_NUM+"recommended", "i")))
+      .map((x,j)=> j===0? x.replace(new RegExp(WORD_NUM+"required[^:：]*[:：]?\\s*", "i"),"") : x).filter(Boolean);
+    o.refsReq = wordNA(req.join("\n"));
+    const rec = wordField(B, "recommended[^:：]*");
+    if(rec) o.refsRec = wordNA([rec.v].concat(wordParasAfter(B, rec.i, /^\s*(?:prepared|checked|approved)\b/i)).filter(Boolean).join("\n"));
+  }
+  return r;
+}
+/* Specification §2: each row's label decides its box; the section (B.2 preparation, or C. the
+   examination itself) tells the two Midterm and the two Final Examination rows apart. */
+function wordSLT(rows){
+  const slt = {}, extra = []; let sec = "";
+  rows.forEach(r=>{
+    const label = wordCell(r,0), L = label.toLowerCase(), raw = wordCell(r,1);
+    if(/^b\.?\s*2\b|preparation\s+for\s+assessment/.test(L)) sec = "prep";
+    else if(/^c\s*\.|assessment\s+outside/.test(L)) sec = "exam";
+    if(!/^\s*\d+(?:\.\d+)?\s*(?:h|hrs?|hours?)?\.?\s*$/i.test(raw)) return;   // headings, blank rows, "Allocated Hours = 42"
+    const v = raw.match(/\d+(?:\.\d+)?/)[0];
+    const k = /total/.test(L)? "total" : /^lecture|instructor.?oriented/.test(L)? "lecture" : /active/.test(L)? "active"
+      : /reading|revision|comprehension/.test(L)? "reading" : /quiz/.test(L)? "quiz" : /assignment/.test(L)? "assign"
+      : /mid/.test(L)? (sec==="exam"? "midExam" : "midPrep") : /final/.test(L)? (sec==="exam"? "finalExam" : "finalPrep") : null;
+    if(k && slt[k]===undefined) slt[k] = v; else extra.push(`${label || "(no label)"} (${v} h)`);
+  });
+  return { slt, extra };
+}
+function wordReadSpec(B){
+  const f = label => { const x = wordField(B, label); return x? x.v.split("\n")[0].trim() : ""; };
+  const r = { kind:"spec", notes:[] };
+  r.code = wordCode(f("(?:course\\s+)?code(?:\\s*(?:&|and)\\s*section)?"));
+  r.title = f("(?:course\\s+)?title");
+  r.inst = f("name\\s+of\\s+the\\s+(?:course\\s+)?instructors?(?:\\s*\\(s\\))?");
+  r.sem = wordSemKey(f("semester(?:\\s+offered)?"));
+  const sl = wordTableAfter(B, /student\s+learning\s+time|\(slt\)/i);
+  if(sl){
+    const x = wordSLT(sl);
+    if(Object.keys(x.slt).length) r.slt = x.slt;
+    if(x.extra.length) r.notes.push(`SLT row${x.extra.length>1? "s" : ""} with no box in OCM's SLT table, not read: ${x.extra.join("; ")}.`);
+  }
+  r.co = wordCOs(wordTableAfter(B, /statement\s+of\s+cos?\b|constructive\s+alignment/i))
+      || B.filter(b=>b.type==="tbl").map(b=>wordCOs(b.rows)).find(Boolean) || null;
+  const tp = wordTableAfter(B, /planned\s+contact\s+hours/i);
+  const ts = tp && wordSplit(tp, x=>/^\d{1,3}\.?$/.test(wordCell(x,0)));
+  if(ts){
+    const cT = ts.head.findIndex(x=>/topic|content/.test(x)), cH = ts.head.findIndex(x=>/hour/.test(x));
+    if(cT>=0) r.topics = ts.data.map(x=>({ name:wordParas(x,cT).join("; ").trim(), planned:(wordCell(x,cH).match(/\d+(?:\.\d+)?/)||[""])[0] })).filter(t=>t.name);
+  }
+  const cq = wordTableAfter(B, /recommendations?\s+from\s+the\s+previous|cqi\)?\s+measures/i);
+  if(cq && cq.length>1){
+    const H = wordHeads(cq,1), cR = H.findIndex(x=>/recommend/.test(x)), cF = H.findIndex(x=>/reflect|current/.test(x));
+    if(cR>=0){
+      const rows = cq.slice(1,6).map(x=>({ rec:wordParas(x,cR).join("\n"), ref:wordParas(x,cF).join("\n") }));
+      if(rows.some(x=>x.rec || x.ref)){ while(rows.length<5) rows.push({ rec:"", ref:"" }); r.cqi = rows; }
+    }
+  }
+  const ot = wordHeading(B, new RegExp(WORD_NUM+"any\\s+other\\s+modifications?", "i"));
+  if(ot>=0){
+    const own = /[:：]\s*(.+)$/.exec(B[ot].text);
+    r.other = wordNA((own? [own[1]] : []).concat(wordParasAfter(B, ot, /^\s*(?:appendix|prepared\s+by)\b/i))
+      .filter(x=>!/^[\s.…_·\-]*$/.test(x)).join("\n"));
+  }
+  return r;
+}
+/* The two documents into one result: course information, the CO table rows, the fields written at
+   build, what was filled, and what the teacher should check. cur: this offering's semester. */
+function wordCombine(files, cur){
+  const O = files.find(x=>x.kind==="outline"), S = files.find(x=>x.kind==="spec");
+  const semOf = x => (x && x.sem)? x.sem.name : "";
+  const newer = (O && S && O.sem && S.sem)? (S.sem.key>O.sem.key? S : O) : (O || S);
+  const both = [newer, newer===O? S : O].filter(Boolean);
+  const pick = k => (both.find(x=>x[k]) || {})[k] || "";
+  const notes = [], filled = [], ex = {};
+  files.forEach(x=>notes.push(...x.notes));
+  /* the CO table: the newer file's, with K/P/A from the Outline and delivery methods from the Specification */
+  const oc = O && O.co, sc = S && S.co;
+  const base = (oc && sc)? (newer===S? sc : oc) : (oc || sc);
+  const baseDoc = base===sc? S : O, baseName = (base===sc? "Course Specification" : "Course Outline") + (semOf(baseDoc)? " ("+semOf(baseDoc)+")" : "");
+  let fw = "v2.2";
+  const rows = base? base.cos.map(c=>({ statement:c.statement, po:c.po.slice(), dom:c.dom, lvl:c.lvl, wk:[], wp:[], ea:[], sdg:[], n:c.n })) : [];
+  if(base){
+    notes.push(...base.notes);
+    if(oc && sc){
+      const other = base===sc? oc : sc;
+      if(oc.cos.length!==sc.cos.length) notes.push(`The Course Outline has ${oc.cos.length} COs and the Course Specification ${sc.cos.length}; the table follows the ${baseName}.`);
+      base.cos.forEach(c=>{
+        const d = other.cos.find(x=>x.n===c.n); if(!d) return;
+        const diff = [];
+        if(wordNorm(c.statement)!==wordNorm(d.statement)) diff.push("wording");
+        if(c.po.join()!==d.po.join()) diff.push("POs");
+        if(c.dom+c.lvl!==d.dom+d.lvl) diff.push("Bloom level");
+        if(diff.length) notes.push(`CO${c.n}: the two files differ in the ${diff.join(" and ")}; the ${baseName} is used.`
+          + (base===sc && (diff.indexOf("POs")>=0 || diff.indexOf("Bloom level")>=0)? " K/P/A still come from the Course Outline, so check them." : ""));
+      });
+    }
+  } else notes.push(`No CO table was found in ${files.length>1? "these files" : "this file"}; type the COs in the table below.`);
+  if(O && O.kpa){
+    rows.forEach(r=>{ const k = O.kpa.map[r.n]; if(k){ r.wk = k.wk; r.wp = k.wp; r.ea = k.ea; r.sdg = k.sdg || []; } });
+    if(O.kpa.v3) fw = "v3";
+  } else if(O) notes.push("The Course Outline's K/P/A table (§14) was not found; fill in K/P/A in the table below.");
+  else if(rows.length) notes.push("K/P/A are not part of a Course Specification; add the Course Outline as well, or fill them in below.");
+  /* Delivery methods: the Specification's §3.1, or else the Version 3 course plan — each week's
+     teaching-learning strategy, under the CLOs that week lists. Names OCM knows become its own;
+     "Lecture, discussion" is two methods; "derivations & problem solving" is split only when the
+     whole is not itself one OCM activity. */
+  const matched = new Map(), unknown = [], fromPlan = [];
+  const addAct = (r, name) => {
+    let m = wordMatchActivity(name);
+    if(!m && /\s(?:&|and)\s/i.test(name)){ name.split(/\s+(?:&|and)\s+/i).forEach(x=>addAct(r, x.trim())); return; }
+    if(m && m!==name) matched.set(name, m); else if(!m && unknown.indexOf(name)<0) unknown.push(name);
+    const v = (m || name.charAt(0).toUpperCase()+name.slice(1)).replace(/,/g, ";");
+    if(r.delivery.indexOf(v)<0) r.delivery.push(v);
+  };
+  if(sc && sc.del) rows.forEach(r=>{
+    const d = sc.cos.find(x=>x.n===r.n); if(!d || !d.delivery || !d.delivery.length) return;
+    r.delivery = []; d.delivery.forEach(x=>addAct(r, x));
+  });
+  if(O && O.plan && O.plan.length) rows.forEach(r=>{
+    if(r.delivery && r.delivery.length) return;
+    const acts = []; O.plan.forEach(w=>{ if(w.cos.indexOf(r.n)>=0) w.acts.forEach(a=>{ if(acts.indexOf(a)<0) acts.push(a); }); });
+    if(!acts.length) return;
+    r.delivery = []; fromPlan.push(r.n); acts.forEach(x=>addAct(r, x));
+  });
+  if(fromPlan.length) notes.push(`Delivery methods of CO${fromPlan.join(", CO")} come from the Course Outline's course plan: each week's teaching-learning strategy, under the CLOs that week lists.`);
+  if(matched.size) notes.push("Delivery methods matched to OCM's activity list: "+Array.from(matched).map(([a,b])=>`${a} → ${b}`).join("; ")+".");
+  if(unknown.length) notes.push(`Delivery methods kept as written (not in OCM's activity list, so its activity suggestions and alignment checks do not know them): ${unknown.join(", ")}.`);
+  rows.forEach(r=>{ delete r.n; });
+  /* course information */
+  const meta = { code:pick("code"), title:pick("title"), credit:(O && O.credit) || "", program:(O && O.outline.programme) || "",
+                 inst:pick("inst"), sem:semOf(newer), cohort:"" };
+  const curSem = cur || (newer && newer.sem) || null;
+  if(O && O.levelTerm && curSem) meta.cohort = O.levelTerm+", "+curSem.name;
+  /* written at build */
+  filled.push("Course information and the CO table below");
+  if(O){
+    ex.outline = O.outline; ex.people = O.people;
+    const o = O.outline;
+    const have = [["level","level"],["faculty","faculty"],["dept","department"],["programme","programme"],["synopsis","synopsis"],["type","course type"],["prereq","prerequisites"]]
+      .filter(([k])=>o[k]).map(([,l])=>l).concat(O.people.length? ["teacher contacts"] : []);
+    if(have.length) filled.push("Course Outline §4–§11: "+have.join(", "));
+    if(O.methods && O.methods.length){ ex.methods = O.methods; filled.push(`Course Outline §15 assessment methods (${O.methods.length} rows${O.methodsFromText? ", from the Marks Distribution text" : ""})`); }
+    if(O.weeks && O.weeks.some(Boolean)){ ex.weeks = O.weeks; filled.push(`Course Outline §16 weekly plan (${O.weeks.filter(Boolean).length} weeks)`); }
+    if(o.refsReq || o.refsRec) filled.push("Course Outline §17 references");
+  }
+  const nd = rows.filter(r=>r.delivery && r.delivery.length).length;
+  if(S && S.slt){ ex.slt = S.slt; filled.push(`Course Specification §2 SLT (${Object.keys(S.slt).length} entries)`); }
+  if(nd) filled.push(`Course Specification §3.1 delivery methods (${nd} CO${nd>1? "s" : ""})`);
+  if(S){
+    if(S.topics && S.topics.length){ ex.topics = S.topics; filled.push(`Course Specification §4.1 topics (${S.topics.length})`); }
+    if(S.cqi){
+      if(S.sem && curSem && S.sem.key===curSem.key){ ex.cqiPrev = S.cqi; filled.push("Course Specification §6.1 CQI recommendations"); }
+      else notes.push(`§6.1 CQI recommendations were not read: the Course Specification is for ${semOf(S) || "another semester"}, and they come from the last Course Report.`);
+    }
+    if(S.other){ ex.other = S.other; filled.push("Course Specification §6.2"); }
+    notes.push("Not read from the Course Specification: the Assessment Method column of §3.1 and the §5.1 Assessment Blueprint. Both fill from the Assessments Section once the assessments are entered there.");
+  }
+  return { meta, rows, fw, ex, filled, notes };
+}
+/* Fills the identity block. Embed: this offering's own values first, as with any source (see
+   embedV22BaseMeta()); otherwise a field the teacher has typed over stays. */
+function wordPrefill(w){
+  const st = v22State(), m = st.meta;
+  if(IS_EMBED){
+    const vals = embedV22BaseMeta();
+    ["title","credit","program","cohort","inst"].forEach(k=>{ if(!String(vals[k]||"").trim() && w[k]) vals[k] = w[k]; });
+    v22Prefill(vals);
+  } else {
+    const p = st.prefilled || (st.prefilled = {});
+    ["code","sem","title","credit","program","cohort","inst"].forEach(k=>{
+      const v = String(w[k]||"").trim();
+      if(v && (!String(m[k]||"").trim() || m[k]===p[k])){ m[k] = v; p[k] = v; }
+    });
+  }
+}
+function v22WordPick(){ const el = document.getElementById("v22WordInput"); if(el) el.click(); }
+async function v22ImportWord(input){
+  const files = Array.from(input.files || []); input.value = "";
+  if(!files.length) return;
+  const st = v22State(), errs = [], read = [];
+  for(const file of files){
+    try{
+      const B = docxBlocks(await docxPart(file, "word/document.xml"));
+      const kind = wordKind(B);
+      if(kind==="report") throw new Error("this is a Course Report — choose a Course Outline or a Course Specification");
+      if(!kind) throw new Error("this does not look like a Course Outline or a Course Specification");
+      const r = kind==="outline"? wordReadOutline(B) : wordReadSpec(B);
+      r.file = file.name;
+      if(IS_EMBED && r.code && wordCodeKey(r.code)!==wordCodeKey(embedCourseCode)) throw new Error(`this file is for ${r.code}, and this offering is ${embedCourseCode}`);
+      read.push(r);
+    }catch(e){ errs.push(`${file.name}: ${(e && e.message) || e}`); }
+  }
+  if(read.length===2 && read[0].kind===read[1].kind){
+    errs.push(`Two ${read[0].kind==="outline"? "Course Outlines" : "Course Specifications"} were chosen; choose one Course Outline and/or one Course Specification.`); read.length = 0;
+  } else if(read.length===2 && read[0].code && read[1].code && wordCodeKey(read[0].code)!==wordCodeKey(read[1].code)){
+    errs.push(`The two files are for different courses (${read[0].code} and ${read[1].code}).`); read.length = 0;
+  } else if(read.length>2){ errs.push("Choose at most two files: one Course Outline and/or one Course Specification."); read.length = 0; }
+  if(!read.length){ alert("Nothing was read from the Word file"+(files.length>1? "s" : "")+":\n\n• "+errs.join("\n• ")); return; }
+  const res = wordCombine(read, wordSemKey(IS_EMBED? embedSemesterName : st.meta.sem));
+  if(res.rows.length && !v22RowsPristine() && !confirm("Replace the CO rows in the table with the COs read from the Word file"+(read.length>1? "s" : "")+"? Your edits to the table are lost.")) return;
+  errs.forEach(e=>res.notes.unshift("Not read — "+e));
+  /* Embed: a CO of the file takes the place of the CO with the same number in this offering
+     (srcId, as for the "This offering" source), so its assessment items and links stay with it. */
+  const cur = IS_EMBED? activeCourse() : null;
+  if(cur) res.rows.forEach((r,i)=>{ if(cur.cos[i]) r.srcId = cur.cos[i].id; });
+  st.word = { files:read.map(r=>({ name:r.file, kind:r.kind, sem:r.sem? r.sem.name : "" })), ex:res.ex, filled:res.filled, notes:res.notes };
+  if(res.rows.length){ st.rows = res.rows; st.meta.fw = res.fw; }
+  st.rowsSig = JSON.stringify(st.rows);
+  wordPrefill(res.meta);
+  if(IS_EMBED && st.embed){ st.embed.pick = "word"; st.embed.base = null; }
+  renderV22Start();
+  toast((res.rows.length? res.rows.length+" CO"+(res.rows.length>1? "s" : "")+" read" : "Read")+" from the Word file"+(read.length>1? "s" : "")+" — check the table and the notes, then build");
+}
+/* What was read, what Build will write, and what to check. */
+function v22WordHtml(){
+  const w = v22State().word; if(!w) return "";
+  const list = a => `<ul style="margin:2px 0 0 18px;padding:0">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  return `<div style="background:#f6f8fc;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:6px 0 12px;font-size:12.5px;line-height:1.55">
+      <div style="font-weight:700;color:var(--primary-dark);margin-bottom:4px">Read from Word</div>
+      ${w.files.map(x=>`<div>📄 <b>${x.kind==="outline"? "Course Outline" : "Course Specification"}</b>${x.sem? " · "+esc(x.sem) : ""} <span style="color:var(--muted)">— ${esc(x.name)}</span></div>`).join("")}
+      <div style="margin-top:6px"><b>Build fills in:</b>${list(w.filled)}</div>
+      ${w.notes.length? `<div style="margin-top:6px"><b>Check:</b>${list(w.notes)}</div>` : ""}
+      <p style="margin:6px 0 0;color:var(--muted)">The files were read in this browser only; they are not uploaded or kept.</p>
+      <div class="btn-row" style="margin:8px 0 0"><button class="btn secondary small" onclick="v22WordPick()">Choose other Word files…</button></div>
+    </div>`;
+}
+/* At build: everything read beyond the identity block and the CO table, into course n, whose COs
+   were just built from st.rows in the same order. Teacher contacts go in only for the teachers
+   this course names, so a file from a semester someone else taught leaves them blank. */
+function v22ApplyWord(n, st){
+  const w = st.word;
+  if(!w || (IS_EMBED && !(st.embed && st.embed.pick==="word"))) return;
+  ensureAust(n);
+  const x = w.ex, a = n.aust, o = a.outline;
+  Object.keys(x.outline || {}).forEach(k=>{ if(String(x.outline[k]||"").trim()) o[k] = x.outline[k]; });
+  const key = s => String(s||"").toLowerCase().replace(/\b(?:dr|prof|professor|mr|mrs|ms|engr)\b\.?/g,"").replace(/[^a-z]/g,"");
+  const names = String(n.instructor||"").split(/\s*(?:&|,|;|\band\b)\s*/i).map(key).filter(Boolean);
+  const mine = (x.people || []).filter(p=>{ const k = key(p.name); return k && names.some(m=>m.includes(k) || k.includes(m)); });
+  ["room","phone","email","consult"].forEach(f=>{
+    const v = mine.map(p=>p[f]||"").filter((s,j,arr)=>s && arr.indexOf(s)===j).join("; ");
+    if(v) o[f] = v;
+  });
+  if(x.weeks) o.weeks = Array.from({length:14}, (_,i)=>x.weeks[i]? { t:x.weeks[i].t, m:x.weeks[i].m } : { t:"", m:"" });
+  if(x.methods) o.methods = x.methods.map(m=>({ name:m.name, pct:m.pct }));
+  if(x.slt) Object.keys(x.slt).forEach(k=>{ a.spec.slt[k] = x.slt[k]; });
+  if(x.topics){
+    const keep = {}; a.spec.topics.forEach(t=>{ if(t.name) keep[t.name.toLowerCase()] = t; });
+    a.spec.topics = x.topics.map(t=>{
+      const old = keep[t.name.toLowerCase()] || {};   // a topic of the same name keeps its actual hours, plan and links to COs still here
+      return { name:t.name, planned:t.planned, actual:old.actual||"", reason:old.reason||"", cos:(old.cos||[]).filter(id=>n.cos.some(co=>co.id===id)),
+               tla:old.tla||[], res:old.res||[], resExcl:old.resExcl||[], tlaExcl:old.tlaExcl||[] };
+    });
+  }
+  if(x.cqiPrev) a.spec.cqiPrev = x.cqiPrev.map(r=>({ rec:r.rec, ref:r.ref }));
+  if(x.other) a.spec.other = x.other;
+  st.rows.forEach((r,i)=>{ const co = n.cos[i]; if(co && r.delivery && r.delivery.length) co.delivery = r.delivery.join(", "); });
+}
 /* A course's COs as rows of this table. srcId ties each row back to its CO, so a build from a
    prefilled table (embed mode — see embedBuildV22()) keeps the CO's id and its assessment mapping;
    the CSV ignores it. */
@@ -6080,10 +6698,12 @@ function renderV22Start(){
     </tr>`).join("");
   el.innerHTML = `
   <div class="card" id="v22Start">
-    <h2>Start from a Version 2.2 Course Outline</h2>
-    ${IS_EMBED? `<p class="hint">Convert this offering from one already on the OBE Drive. Pick it below — OCM fills the course information and the CO table (§13 and §14) from it; check both, correct anything, then build. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the modification rows and the Version 3 course — all in this offering.</p>
+    <h2>Start from an Existing Course Outline</h2>
+    <input type="file" id="v22WordInput" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple style="display:none" onchange="v22ImportWord(this)">
+    ${IS_EMBED? `<p class="hint">Convert this offering from one already on the OBE Drive, or from your Course Outline and Course Specification in Word. Pick it below — OCM fills the course information and the CO table (§13 and §14) from it; check both, correct anything, then build. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the modification rows and the Version 3 course — all in this offering.</p>
     ${embedV22SourcesHtml()}`
-    : `<p class="hint">Enter the course and its COs as they stand in the outline — §13 and §14 in one table, numbers only. Type them here, or download the template, fill it in a spreadsheet and import it. Nothing else from the old course is needed. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the modification rows and the Version 3 course.</p>`}
+    : `<p class="hint">Enter the course and its COs as they stand in the outline — §13 and §14 in one table, numbers only. Type them here, read them from your Course Outline and Course Specification in Word (.docx), or download the template, fill it in a spreadsheet and import it. Nothing else from the old course is needed. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the modification rows and the Version 3 course.</p>
+    ${v22WordHtml()}`}
     <div class="grid c2" style="max-width:900px">
       ${IS_EMBED? pinned("Course Code", m.code) : `<label class="fld">Course Code <input class="di" value="${esc(m.code)}" placeholder="e.g., ME 4011" onchange="v22SetMeta('code',this.value)"></label>`}
       <label class="fld">Course Title <input class="di" value="${esc(m.title)}" placeholder="e.g., Renewable Energy" onchange="v22SetMeta('title',this.value)"></label>
@@ -6101,6 +6721,7 @@ function renderV22Start(){
     </div>
     <p style="font-size:11.5px;color:var(--muted);margin:2px 0 0;line-height:1.5">This is a <b>departmental decision, not a personal one</b> — ask your OBE coordinator if you are unsure. Your answer becomes this installation's default, so you will not be asked again. It governs the indicators offered in the conversion prompt and ticked on the new course. The conversion keeps every CO's recorded level; a CO whose level sits well below its PO's typical range is flagged for re-mapping instead.</p>
     <div class="btn-row" style="margin-top:10px">
+      ${IS_EMBED? "" : `<button class="btn secondary small" onclick="v22WordPick()" title="Your Course Outline and/or Course Specification — read in this browser, not uploaded">⬆ Read from Word (.docx)</button>`}
       <button class="btn secondary small" onclick="downloadCOTemplate()">⬇ Download template (CSV)</button>
       <label class="btn secondary small" style="cursor:pointer">⬆ Import CO table (CSV)<input type="file" accept=".csv,text/csv" style="display:none" onchange="importCOTable(this)"></label>
       <button class="btn secondary small" onclick="exportCOTable()">⬇ Export this table</button>
@@ -6152,6 +6773,7 @@ function buildV22Course(){
     cos:[], assessments:[], students:[], marks:{}, cfg:defaultCfg() });
   c.aust.fw = v3? "v3":"v2.2";
   st.rows.forEach(r=>{ c.cos.push(v22RowToCO(c, r, null)); });
+  v22ApplyWord(c, st);   // the rest of a Word Course Outline / Specification, when the table came from one
   c.aust.piSetId = m.piSet || (inst().defaults.piSet||"ME_Type1");
   if(v3){ delete c.aust.pis; coursePIs(c); } else { c.aust.src22=true; migPropose(c); }
   state.courses.push(c); state.activeCourseId=c.id;
@@ -8748,8 +9370,10 @@ function docSpec(c){
     <tr><td>B.1 Reading and revision — comprehension of lecture topics</td><td>${di('spec.slt.reading', slt.reading,'', 'width:80px;text-align:center')} hrs</td></tr>
     <tr><td>B.2 Preparation for assessments — Quizzes</td><td>${di('spec.slt.quiz', slt.quiz,'', 'width:80px;text-align:center')} hrs</td></tr>
     <tr><td>B.2 Preparation for assessments — Assignment</td><td>${di('spec.slt.assign', slt.assign,'', 'width:80px;text-align:center')} hrs</td></tr>
+    <tr><td>B.2 Preparation for assessments — Midterm Examination</td><td>${di('spec.slt.midPrep', slt.midPrep,'', 'width:80px;text-align:center')} hrs</td></tr>
     <tr><td>B.2 Preparation for assessments — Final Examination</td><td>${di('spec.slt.finalPrep', slt.finalPrep,'', 'width:80px;text-align:center')} hrs</td></tr>
     <tr><th colspan="2">C. Assessment Outside Instruction Hours</th></tr>
+    <tr><td>Midterm Examination</td><td>${di('spec.slt.midExam', slt.midExam,'', 'width:80px;text-align:center')} hrs</td></tr>
     <tr><td>Final Examination</td><td>${di('spec.slt.finalExam', slt.finalExam,'', 'width:80px;text-align:center')} hrs</td></tr>
     <tr><th>Total SLT</th><th>${di('spec.slt.total', slt.total,'', 'width:80px;text-align:center')} hrs</th></tr>
   </tbody></table>
@@ -10500,7 +11124,7 @@ function toggleGuide(tab){
    {type:"OCM_DELETE_JSON_RESULT", success, deleted, conflict, error}. The
    parent's × sends {type:"OCM_FLUSH"}; the reply {type:"OCM_FLUSHED"} comes
    after any pending save has been posted.
-   "Start from a Version 2.2 Course Outline" posts
+   "Start from an Existing Course Outline" posts
    {type:"OCM_FETCH_CONVERT_SOURCES"}; the parent answers
    {type:"OCM_CONVERT_SOURCES", sources:[{semesterCode, semesterName,
    courseCode, json}], error?} — earlier offerings, newest first, students
@@ -10737,7 +11361,7 @@ function embedLoadFromSemester(courseCode, semesterCode, semesterName){
   embedPostToParent({ type:"OCM_FETCH_PREV", courseCode, semesterCode });
 }
 
-/* ---- "Start from a Version 2.2 Course Outline" as a converter ----
+/* ---- "Start from an Existing Course Outline" as a converter ----
    Standalone, that screen starts a NEW course from a Word outline. This window is one offering
    whose earlier offerings are already on the OBE Drive as OCM JSON, so here the screen offers
    those as sources: newest first, one suggested and loaded straight into the identity block and
@@ -10824,7 +11448,10 @@ function embedV22Suggested(){
 }
 function v22RowBlank(r){ return !r.statement && !r.po.length && !r.lvl && !r.wk.length && !r.wp.length && !r.ea.length && !(r.sdg||[]).length; }
 function v22RowsPristine(){ const st = v22State(); return JSON.stringify(st.rows)===st.rowsSig || st.rows.every(v22RowBlank); }
-function v22PickSource(key){ v22ApplySource(key, false); renderV22Start(); }
+function v22PickSource(key){
+  if(key==="word"){ v22WordPick(); return; }   // the tile opens the file chooser; v22ImportWord() selects it once something is read
+  v22ApplySource(key, false); renderV22Start();
+}
 function v22ApplySource(key, auto){
   const st = v22State(), e = st.embed; if(!e) return;
   if(!auto && key===e.pick) return;
@@ -10839,6 +11466,7 @@ function v22ApplySource(key, auto){
     offerApprovedComod(base);   // as "Load from <semester>" — so the table shows the COs as approved
   }
   e.pick = key; e.base = (s && !s.current)? base : null;   // this offering is re-read at build time, never cached
+  st.word = null;   // another source: nothing read from Word is written at build
   const vals = embedV22BaseMeta();
   if(base){
     ["title","credit","program","section"].forEach(k=>{ if(!vals[k]) vals[k] = base[k]||""; });
@@ -10861,7 +11489,7 @@ function embedV22SourcesHtml(){
     const sub = [fwV3(c)? "Version 3" : "Version 2.2", n+" CO"+(n===1?"":"s"), c && c.instructor? esc(c.instructor) : ""].filter(Boolean).join(" · ")
               + (sug && sug.key===s.key? " · <b>suggested</b>" : "");
     return tile(s.key, s.label, sub);
-  }).join("") + tile("blank", "Start blank", "type the table or import it");
+  }).join("") + tile("word", "Word files (.docx)", "your Course Outline and/or Specification") + tile("blank", "Start blank", "type the table or import it");
   const status = e.status==="loading"? `<span style="color:var(--muted)">Looking for earlier offerings on the OBE Drive…</span>`
     : e.status==="error"? `<span style="color:#c0392b">Couldn't load the earlier offerings from the OBE Drive.</span> <button class="btn secondary small" onclick="embedV22Fetch();renderV22Start()">Try again</button>`
     : !e.srcs.some(s=>!s.current)? `<span style="color:var(--muted)">No earlier offering of this course from the last few semesters has OCM data on the OBE Drive.</span>` : "";
@@ -10870,7 +11498,8 @@ function embedV22SourcesHtml(){
     : fwV3(sug.course)? `Suggested: <b>${esc(sug.label)}</b>, the most recent offering with COs — it is already on Version 3, so there is nothing to convert; the table is read as a Version 3 outline.`
     : `Suggested: <b>${esc(sug.label)}</b> — the most recent offering with COs, still on Version 2.2.`;
   const s = e.srcs.find(x=>x.key===e.pick);
-  const what = !s? (e.pick==="blank"? "Build replaces this offering's COs with the rows typed below; students, marks and assessments stay." : "")
+  const what = !s? (e.pick==="blank"? "Build replaces this offering's COs with the rows typed below; students, marks and assessments stay."
+      : e.pick==="word"? "Build replaces this offering's COs with the rows below and writes what was read from Word into the Course Outline and Specification; students, marks and assessments stay." : "")
     : s.current? "Build rewrites this offering's COs from the table; students, marks and assessments stay."
     : `Build makes this offering a new-semester copy of ${esc(s.label)} with the COs in the table — the same carry-forward as 📁 OBE Drive ▾ → Load from: its plan, assessments and CQI actions come across; students, marks and per-offering notes start empty.`;
   return `<div style="background:#f4faf8;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:6px 0 12px">
@@ -10879,6 +11508,7 @@ function embedV22SourcesHtml(){
       ${status? `<p style="font-size:12px;margin:8px 0 0">${status}</p>` : ""}
       ${why? `<p style="font-size:12px;margin:8px 0 0;line-height:1.5">${why}</p>` : ""}
       ${what? `<p style="font-size:12px;margin:4px 0 0;line-height:1.5;color:var(--muted)">${what}</p>` : ""}
+      ${e.pick==="word"? v22WordHtml() : ""}
     </div>`;
 }
 function embedBuildV22(){
@@ -10901,6 +11531,15 @@ function embedBuildV22(){
       + (cur.aust && cur.aust.mig? "\n\nThe conversion worksheet starts afresh." : "")
       + "\n\nStudents, marks and assessments are kept.";
   }
+  /* From Word, the Outline and Specification fields read are written too — said whenever this
+     offering already holds some of them, even with no COs yet. */
+  if(st.word && e.pick==="word" && cur){
+    const o = cur.aust.outline, sp = cur.aust.spec;
+    const held = o.weeks.some(w=>w.t||w.m) || sp.topics.length || String(o.synopsis||"").trim() || String(o.refsReq||"").trim() || String(sp.other||"").trim();
+    if(q || held) q = (q || "Build this offering from the Word file"+(st.word.files.length>1? "s" : "")+"?")
+      + (keep.size? `\n\nEach CO of the file takes the place of the CO with the same number here (CO1 → CO1 …), so the assessment items mapped to ${keep.size===1? "it stay" : "them stay"} mapped.` : "")
+      + "\n\nThe Course Outline and Specification fields read from Word (listed on this screen) replace what this offering holds in them.";
+  }
   if(q && !confirm(q)) return;
   const n = ensureAust(JSON.parse(JSON.stringify(base)));
   n.id = (cur && cur.id) || embedCourseId();
@@ -10910,6 +11549,7 @@ function embedBuildV22(){
   n.aust.fw = v3? "v3" : "v2.2";
   const old = {}; n.cos.forEach(co=>{ if(keep.has(co.id)) old[co.id] = co; });
   n.cos = st.rows.map(r=>{ const o = r.srcId && old[r.srcId]; if(o) delete old[r.srcId]; return v22RowToCO(n, r, o||null); });
+  v22ApplyWord(n, st);   // the rest of a Word Course Outline / Specification, when Word is the source picked
   n.aust.piSetId = m.piSet || (inst().defaults.piSet||"ME_Type1");
   delete n.aust.mig;   // the worksheet is drafted afresh from the rows just built
   /* Indicators are ticked by position, so a different set would point old ticks at other statements — cleared, as applyPISet() does. */
