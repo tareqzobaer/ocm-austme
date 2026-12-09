@@ -7082,6 +7082,35 @@ function v22SetPIs(c, st){
     Object.values(co.pi).forEach(a=>a.sort((x,y)=>x-y));
   });
 }
+/* "Update the COs with the AI prompts" on the Start screen: a Version 3 table is built the way a
+   Version 2.2 one is — as a record, then the conversion's program and course prompts, its proposal
+   pasted back and checked, the modification rows and Accept — so that the AI's reply can update
+   each CO's statement, PO, indicators, WK, WP, EA and SDGs. The conversion reads a Version 2.2
+   record, so the record holds the table restated in Version 2.2 terms: v3 PO7–PO11 back to v2.2
+   PO8–PO12 (the inverse of V22_TO_V3_PO, which then maps them forward again), and WK, WP and EA as
+   K, P and A by the same position. What Version 2.2 has no place for — PO12, WK9, the indicators,
+   the SDGs — is not lost: the table's own Version 3 claims are the starting proposal (tagged V),
+   so a CO accepted without the AI keeps exactly what the file said. */
+const V3_TO_V22_PO = {1:1,2:2,3:3,4:4,5:5,6:6,7:8,8:9,9:10,10:11,11:12};
+function v22RowAsV22(r){
+  const uniq = a => a.filter((x,i)=>a.indexOf(x)===i);
+  return Object.assign({}, r, { po:uniq((r.po||[]).map(p=>V3_TO_V22_PO[+p]).filter(Boolean)), wk:(r.wk||[]).filter(k=>+k<=8), pi:[], sdg:[] });
+}
+function v22SeedFromV3(c, st){
+  const m = migOf(c); m.fromV3 = true; m.v3po = {};
+  const nums = a => (a||[]).map(Number).filter(n=>n>0);
+  const tag = a => { const o = {}; a.forEach(k=>{ o[k] = "V"; }); return o; };
+  c.cos.forEach((co,i)=>{
+    const r = st.rows[i], w = m.rows[co.id]; if(!r || !w) return;
+    w.po = nums(r.po); w.wk = nums(r.wk); w.wk9 = w.wk.indexOf(9)>=0; w.wp = nums(r.wp); w.ea = nums(r.ea); w.sdg = nums(r.sdg);
+    w.pi = (r.piSet && r.piSet!==st.meta.piSet)? [] : (r.pi||[]).filter(l=>w.po.indexOf(piLabelPO(l))>=0);
+    w.basis = { wk:tag(w.wk), wp:tag(w.wp), ea:tag(w.ea), sdg:tag(w.sdg) };
+    const probe = { po:{} }; w.po.forEach(p=>{ probe.po[p] = 3; }); w.sdgSuggest = suggestedSDGs(probe);
+    m.v3po[co.id] = w.po.slice();   // the file's own POs, shown beside each proposal
+  });
+  save();
+}
+function v22SetViaAI(on){ v22State().meta.viaPrompts = !!on; renderV22Start(); }
 /* The same file, from any existing course — the record of a v2.2 offering, or a finished v3 course for the committee. */
 function exportCourseCOs(){
   const c=activeCourse(); if(!c) return;
@@ -7147,6 +7176,7 @@ function renderV22Start(){
       <label class="fld">Which PO Indicator set does your programme report against?
         <select class="di" onchange="v22SetMeta('piSet',this.value)">${Object.values(piSetsAll()).map(x=>`<option value="${esc(x.id)}" ${x.id===m.piSet?"selected":""}>${esc(x.name)} — ${piCount(x)} indicators</option>`).join("")}</select></label>
     </div>
+    ${v3? `<label style="display:flex;gap:8px;align-items:flex-start;max-width:900px;margin:6px 0 8px;font-size:12.5px;line-height:1.5;cursor:pointer"><input type="checkbox" style="margin-top:3px" ${m.viaPrompts? "checked" : ""} onchange="v22SetViaAI(this.checked)"><span><b>Update the COs with the AI prompts</b> — build this Version 3 outline the way a Version 2.2 one is built: as a record, then the conversion's program and course prompts, so that the AI's reply can update each CO's statement, PO, indicators, WK, WP, EA and SDGs, checked by OCM before you accept them. The outline's own claims are the starting proposal, so a CO you accept without the AI keeps them.</span></label>` : ""}
     <p style="font-size:11.5px;color:var(--muted);margin:2px 0 0;line-height:1.5">This is a <b>departmental decision, not a personal one</b> — ask your OBE coordinator if you are unsure. Your answer becomes this installation's default, so you will not be asked again. It governs the indicators offered in the conversion prompt and ticked on the new course. The conversion keeps every CO's recorded level; a CO whose level sits well below its PO's typical range is flagged for re-mapping instead.</p>
     <div class="btn-row" style="margin-top:10px">
       ${IS_EMBED? "" : `<button class="btn secondary small" onclick="v22WordPick()" title="Your Course Outline and/or Course Specification — read in this browser, not uploaded">⬆ Read from Word (.docx)</button>`}
@@ -7165,7 +7195,7 @@ function renderV22Start(){
     ${(()=>{ const me=v22MetaErrors(); const all=me.map(x=>"Course Information — "+x+" is empty").concat(errs);
       return all.length? `<div style="background:#fff3f1;border-left:3px solid #c0392b;padding:8px 12px;border-radius:6px;margin-top:10px;font-size:12.5px;line-height:1.5"><b>Before building:</b><br>${all.map(esc).join("<br>")}</div>`:""; })()}
     <div class="btn-row" style="margin-top:12px">
-      <button class="btn" ${(errs.length||v22MetaErrors().length)?"disabled":""} title="${(errs.length||v22MetaErrors().length)? "Complete every Course Information field and correct the CO rows first":"Build the record"}" onclick="buildV22Course()">${v3? (IS_EMBED? "Build this offering on Version 3 →" : "Add this Version 3 course →") : "Build the course record and convert →"}</button>
+      <button class="btn" ${(errs.length||v22MetaErrors().length)?"disabled":""} title="${(errs.length||v22MetaErrors().length)? "Complete every Course Information field and correct the CO rows first":"Build the record"}" onclick="buildV22Course()">${v3 && !m.viaPrompts? (IS_EMBED? "Build this offering on Version 3 →" : "Add this Version 3 course →") : v3? "Build the record and update it with AI →" : "Build the course record and convert →"}</button>
       <button class="btn secondary" onclick="renderDashboard()">Cancel</button>
     </div>
   </div>`;
@@ -7191,7 +7221,7 @@ function v22RowToCO(c, r, old){
   return co;
 }
 function buildV22Course(){
-  const st=v22State(), m=st.meta, v3=m.fw==="v3";
+  const st=v22State(), m=st.meta, viaAI=m.fw==="v3" && !!m.viaPrompts, v3=m.fw==="v3" && !viaAI;   // viaAI: built as a Version 2.2 record (see v22SeedFromV3)
   const me=v22MetaErrors();
   if(me.length){ alert("Complete the Course Information first:\n\n• "+me.join("\n• ")); return; }
   const errs=validateCORows(st.rows, m.fw, m.piSet); if(errs.length){ alert(errs.join("\n")); return; }
@@ -7200,14 +7230,14 @@ function buildV22Course(){
     instructor:m.inst, section:m.section, cohort:m.cohort,
     cos:[], assessments:[], students:[], marks:{}, cfg:defaultCfg() });
   c.aust.fw = v3? "v3":"v2.2";
-  st.rows.forEach(r=>{ c.cos.push(v22RowToCO(c, r, null)); });
+  st.rows.forEach(r=>{ c.cos.push(v22RowToCO(c, viaAI? v22RowAsV22(r) : r, null)); });
   v22ApplyWord(c, st);   // the rest of a Word Course Outline / Specification, when the table came from one
   c.aust.piSetId = m.piSet || (inst().defaults.piSet||"ME_Type1");
-  if(v3){ delete c.aust.pis; coursePIs(c); v22SetPIs(c, st); } else { c.aust.src22=true; migPropose(c); }
+  if(v3){ delete c.aust.pis; coursePIs(c); v22SetPIs(c, st); } else { c.aust.src22=true; migPropose(c); if(viaAI) v22SeedFromV3(c, st); }
   state.courses.push(c); state.activeCourseId=c.id;
   window._v22=null;
   save(); refresh(); showTab("cos");
-  toast(c.cos.length+" CO"+(c.cos.length>1?"s":"")+(v3? " added on Version 3" : " recorded — now convert them"));
+  toast(c.cos.length+" CO"+(c.cos.length>1?"s":"")+(v3? " added on Version 3" : viaAI? " recorded — now update them with the AI prompts" : " recorded — now convert them"));
 }
 /* ===== The conversion: prompt out, proposal in, rules as referee ===== */
 /* The Knowledge Profile attributes each official Version 3 PO statement cites in parentheses
@@ -8538,7 +8568,7 @@ function v22ConvertCard(c){
     <tr style="${worst==="danger"?"background:#fff3f1":worst==="warn"?"background:#fff8e6":""}">
       <td style="text-align:center;white-space:nowrap"><input type="checkbox" ${r.accept?"checked":""} onchange="migSet('${co.id}','accept',this.checked)"> <b>CO${i+1}</b></td>
       <td style="min-width:260px">${esc(r.statement||co.statement)}${r.statement && r.statement!==co.statement? `<div style="font-size:11px;color:var(--muted);margin-top:3px">was: ${esc(co.statement)}</div>`:""}</td>
-      <td style="text-align:center;white-space:nowrap">${esc(poTxt)}<div style="font-size:11px;color:var(--muted)">was ${esc(posOf(co)||"—")}</div></td>
+      <td style="text-align:center;white-space:nowrap">${esc(poTxt)}<div style="font-size:11px;color:var(--muted)">${m.fromV3? "in the outline "+esc((m.v3po&&m.v3po[co.id]||[]).map(p=>"PO"+p).join(", ")||"—") : "was "+esc(posOf(co)||"—")}</div></td>
       <td style="text-align:center">${migAttrCell(r,"wk","WK")}</td>
       <td style="text-align:center">${migAttrCell(r,"wp","WP")}</td>
       <td style="text-align:center">${migAttrCell(r,"ea","EA")}</td>
@@ -8565,8 +8595,8 @@ function v22ConvertCard(c){
   const n=c.cos.filter(co=>(m.rows[co.id]||{}).accept).length;
   return `
   <div class="card" style="border:1.5px solid var(--primary)">
-    <h2>Convert to Version 3</h2>
-    <p class="hint">Three steps. Nothing here changes this Version 2.2 record — it stays as the Existing side of the CO Modification Request Form.</p>
+    <h2>${m.fromV3? "Update the COs with the AI prompts" : "Convert to Version 3"}</h2>
+    <p class="hint">${m.fromV3? "Three steps, as for a Version 2.2 outline. This record is the Version 3 outline restated in Version 2.2 terms — its PO7–PO11 as PO8–PO12, its WK, WP and EA as K, P and A — so that the conversion's prompts and checks apply unchanged. Nothing here changes it." : "Three steps. Nothing here changes this Version 2.2 record — it stays as the Existing side of the CO Modification Request Form."}</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 10px">
       <div style="flex:1;min-width:260px;background:#f4faf8;border:1px solid var(--border);border-radius:10px;padding:10px 12px">
         <div style="font-weight:700;color:var(--primary-dark)">1 · Copy the conversion prompts</div>
@@ -8591,7 +8621,7 @@ function v22ConvertCard(c){
         <div class="btn-row" style="margin:0"><button class="btn small secondary" onclick="migDraftComod()">📝 Draft modification rows (${n})</button> <button class="btn small" onclick="migAccept()">✔ Accept &amp; start the v3 course</button></div>
       </div>
     </div>
-    ${hasAI? "" : `<p class="hint" style="margin:0 0 6px">Until a proposal is pasted, the table shows OCM's own mechanical draft — the PO correspondence and the old outline's K, P and A carried over as WK, WP and EA. The AI adds the judgement: wording, indicators, SDGs and alignment gaps.</p>`}
+    ${hasAI? "" : m.fromV3? `<p class="hint" style="margin:0 0 6px">Until a proposal is pasted, the table shows the Version 3 outline's own claims, as read. The AI's reply updates them: wording, PO, indicators, WK, WP, EA, SDGs and alignment gaps.</p>` : `<p class="hint" style="margin:0 0 6px">Until a proposal is pasted, the table shows OCM's own mechanical draft — the PO correspondence and the old outline's K, P and A carried over as WK, WP and EA. The AI adds the judgement: wording, indicators, SDGs and alignment gaps.</p>`}
     <div class="tbl-wrap"><table class="tbl" style="font-size:12.5px">
       <thead><tr><th>CO</th><th>Proposed statement</th><th>PO (indicators)</th><th>WK</th><th>WP</th><th>EA</th><th>SDG</th><th style="min-width:220px">Checks</th><th class="no-print"></th></tr></thead>
       <tbody>${rows}</tbody></table></div>
@@ -8623,13 +8653,13 @@ function migAttrCell(r, g, pre){
 /* Why each attribute is claimed, in words, for the Checks column. The AI tags every WK/WP/EA/SDG
    number (R record, D wording, I inferred, E enhancement); the letters stay out of sight, because a
    reader sees the claims, not the prompt. A number with no tag was added or kept without a reason. */
-const MIG_BASIS_WORDS = { R:"carried over from the Version 2.2 outline", D:"named or plainly implied by the CO's wording",
+const MIG_BASIS_WORDS = { V:"claimed in the Version 3 outline read from Word", R:"carried over from the Version 2.2 outline", D:"named or plainly implied by the CO's wording",
   I:"not in the wording, but usual for the subject", E:"a suggested enhancement, not in the CO as written", "":"no reason given" };
 function migBasisHtml(r){
   const groups={};
   [["wk","WK"],["wp","WP"],["ea","EA"],["sdg","SDG "]].forEach(([g,pre])=>{ const b=(r.basis&&r.basis[g])||{};
     (r[g]||[]).forEach(k=>{ const t=MIG_BASIS_WORDS[b[k]]!==undefined? (b[k]||"") : ""; (groups[t]=groups[t]||[]).push(pre+k); }); });
-  const parts=["R","D","I","E",""].filter(t=>groups[t]).map(t=>`${groups[t].join(", ")} — ${MIG_BASIS_WORDS[t]}`);
+  const parts=["V","R","D","I","E",""].filter(t=>groups[t]).map(t=>`${groups[t].join(", ")} — ${MIG_BASIS_WORDS[t]}`);
   return parts.length? `<div style="color:var(--muted);margin-top:3px"><b>Why claimed</b> ${parts.map(esc).join("; ")}</div>` : "";
 }
 function migFindings(c, co){
@@ -8637,14 +8667,16 @@ function migFindings(c, co){
   const srcPOs=Object.keys(co.po||{}).filter(p=>co.po[p]>0).map(Number);
   const w=vagueVerbCheck(co.statement);
   if(w) f.push({sev:"danger", text:`“${w.v}” cannot be observed or measured — the statement needs an action verb.`});
-  srcPOs.forEach(p=>{
+  /* A record restated from a Version 3 outline (v22SeedFromV3) has no Version 2.2 POs or K to move. */
+  if(migOf(c).fromV3){ if(!(r.po||[]).length) f.push({sev:"warn", text:"No PO was read for this CO — set one in the worksheet."}); }
+  else srcPOs.forEach(p=>{
     if(p===7) f.push({sev:"danger", text:`v2.2 PO7 (Environment and Sustainability) becomes v3 <b>PO6</b> The Engineer and the World — <b>not</b> v3 PO7, which is Ethics.`});
     else if(p===6) f.push({sev:"warn", text:`v2.2 PO6 (The Engineer and Society) merges into v3 PO6 The Engineer and the World.`});
     else if(p>=8) f.push({sev:"warn", text:`v2.2 PO${p} (${esc(PO_INFO[p])}) shifts to v3 PO${p-1} (${esc(PO_INFO_V3[p-1])}).`});
   });
-  if(!srcPOs.length) f.push({sev:"warn", text:"No PO was read for this CO — set one in the worksheet."});
-  (co.wk||[]).forEach(k=>{ if(WK_WIDENED[k]) f.push({sev:"info", text:`K${k} → WK${k}, which ${WK_WIDENED[k]}. Does this CO now claim that wider scope?`}); });
-  f.push({sev:"info", text:"WK9 (ethics, inclusive behaviour, diversity) is new in Version 3 and cannot be inherited from any K — tick it only if this CO genuinely teaches it."});
+  if(!migOf(c).fromV3 && !srcPOs.length) f.push({sev:"warn", text:"No PO was read for this CO — set one in the worksheet."});
+  if(!migOf(c).fromV3) (co.wk||[]).forEach(k=>{ if(WK_WIDENED[k]) f.push({sev:"info", text:`K${k} → WK${k}, which ${WK_WIDENED[k]}. Does this CO now claim that wider scope?`}); });
+  if(!migOf(c).fromV3) f.push({sev:"info", text:"WK9 (ethics, inclusive behaviour, diversity) is new in Version 3 and cannot be inherited from any K — tick it only if this CO genuinely teaches it."});
   if((r.wp||[]).length && (r.wp||[]).indexOf(1)<0) f.push({sev:"danger", text:"WP claims without WP1 — WP1 (depth of knowledge) is the gateway; a problem without it is not a complex engineering problem."});
   if((r.sdgSuggest||[]).length) f.push({sev:"info", text:`The proposed PO suggests SDG ${r.sdgSuggest.join(", ")} — claim a goal only if this course will teach and assess it.`});
   return f;
@@ -8679,8 +8711,9 @@ function migReason(c, co){
      for, which gap it closes, and the assessment task it commits the teacher to. */
   const closed = migGapTypes(r.closes).map(t=>"["+t+"]").join(" + ");
   const rw = r.rewritten? " Rewritten at the teacher's request to close "+(closed||"its alignment gap")+"."+(r.assessedBy? " To be assessed by: "+stop(String(r.assessedBy).trim()) : "") : "";
-  if(r.reason) return "Framework transition, BAETE Version 2.2 → Version 3. "+stop(String(r.reason).trim())+rw+gap;
-  return "Framework transition, BAETE Version 2.2 → Version 3. "+(f.length? f.join(" ") : "Mapping restated under the Version 3 statements; numbering unchanged.")+rw+gap;
+  const why = migOf(c).fromV3? "Revision of the Version 3 mapping. " : "Framework transition, BAETE Version 2.2 → Version 3. ";
+  if(r.reason) return why+stop(String(r.reason).trim())+rw+gap;
+  return why+(f.length? f.join(" ") : "Mapping restated under the Version 3 statements; numbering unchanged.")+rw+gap;
 }
 /* The level name the CO Modification Request Form prints ("Apply", "Valuing (A3)" …) for a proposed
    level tag, when it is in the CO's own domain — so the Proposed side shows a changed level (the C3
@@ -12172,7 +12205,7 @@ function embedV22SourcesHtml(){
     </div>`;
 }
 function embedBuildV22(){
-  const st = v22State(), m = st.meta, v3 = m.fw==="v3", e = st.embed || {};
+  const st = v22State(), m = st.meta, viaAI = m.fw==="v3" && !!m.viaPrompts, v3 = m.fw==="v3" && !viaAI, e = st.embed || {};
   const cur = activeCourse();
   const s = e.pick && e.pick!=="blank"? (e.srcs||[]).find(x=>x.key===e.pick) : null;
   const fromPrev = !!(s && !s.current && e.base);
@@ -12209,7 +12242,7 @@ function embedBuildV22(){
   const sameSet = fwV3(n) && courseSetId(n)===m.piSet;
   n.aust.fw = v3? "v3" : "v2.2";
   const old = {}; n.cos.forEach(co=>{ if(keep.has(co.id)) old[co.id] = co; });
-  n.cos = st.rows.map(r=>{ const o = r.srcId && old[r.srcId]; if(o) delete old[r.srcId]; return v22RowToCO(n, r, o||null); });
+  n.cos = st.rows.map(r=>{ const o = r.srcId && old[r.srcId]; if(o) delete old[r.srcId]; return v22RowToCO(n, viaAI? v22RowAsV22(r) : r, o||null); });
   v22ApplyWord(n, st);   // the rest of a Word Course Outline / Specification, when Word is the source picked
   n.aust.piSetId = m.piSet || (inst().defaults.piSet||"ME_Type1");
   delete n.aust.mig;   // the worksheet is drafted afresh from the rows just built
@@ -12220,10 +12253,10 @@ function embedBuildV22(){
     const cm = comodOf(n); if(!cm.effectiveFrom) cm.effectiveFrom = embedSemesterName;   // the move takes effect in this offering
   }
   state.courses = [n]; state.activeCourseId = n.id;
-  if(!v3) migPropose(n);
+  if(!v3){ migPropose(n); if(viaAI) v22SeedFromV3(n, st); }
   window._v22 = null;
   save(); refresh(); showTab("cos");
-  toast(n.cos.length+" CO"+(n.cos.length>1?"s":"")+(v3? " set on Version 3" : " recorded — now convert them")+(fromPrev? " (from "+s.label+")" : ""));
+  toast(n.cos.length+" CO"+(n.cos.length>1?"s":"")+(v3? " set on Version 3" : viaAI? " recorded — now update them with the AI prompts" : " recorded — now convert them")+(fromPrev? " (from "+s.label+")" : ""));
 }
 /* migAccept() in embed mode: the Version 3 course takes this offering's place instead of being
    added beside it — same id, code and semester, and this offering's students and marks. */
