@@ -5966,10 +5966,16 @@ const PO_STMT_V3 = {
 /* ===== Start from an Existing Course Outline — the CO table =====
    One row per CO, numbers only: PO 1–12, BT Domain C/A/P with its level, Knowledge Profile,
    Complex Problem Solving and Complex Engineering Activities as attribute numbers, SDG goal
-   numbers (Version 3 files only). The same columns serve a Version 2.2 and a Version 3 outline;
-   the framework is stated once, at import, and every cell is validated against it. Rows can be
-   typed in the table, or filled in a spreadsheet from the template and imported. */
-const V22_COLS = ["CO","CO Statement","PO","BT Domain","BT Level","Knowledge Profile","Complex Problem Solving","Complex Engineering Activities","SDG"];
+   numbers and PO Indicators as PO number and letter, "1b, 3c" (Version 3 files only). The same
+   columns serve a Version 2.2 and a Version 3 outline; the framework is stated once, at import,
+   and every cell is validated against it. Rows can be typed in the table, or filled in a
+   spreadsheet from the template and imported. PO Indicators come last in the CSV, so a file saved
+   before they had a column still imports.
+   A row's pi is a list of labels in the indicator set chosen on the screen; missing (a Word file
+   with no indicators) means "keep the CO's own ticks". A row read from a course (coRowsOf()) also
+   carries piSet, the set its labels were ticked in: with another set chosen they no longer name
+   the same statements, so they are not applied (and the CO's ticks are cleared at build). */
+const V22_COLS = ["CO","CO Statement","PO","BT Domain","BT Level","Knowledge Profile","Complex Problem Solving","Complex Engineering Activities","SDG","PO Indicators"];
 function v22State(){
   if(!window._v22) window._v22 = { meta:{code:"",title:"",credit:"",sem:"",program:(inst().dept? "":""),section:"",cohort:"",inst:"",
                                           fw:"v2.2",piSet:(inst().defaults.piSet||"ME_Type1")},
@@ -5978,7 +5984,7 @@ function v22State(){
   if(!window._v22.meta.piSet) window._v22.meta.piSet = inst().defaults.piSet||"ME_Type1";
   return window._v22;
 }
-function v22BlankRow(){ return { statement:"", po:[], dom:"C", lvl:"", wk:[], wp:[], ea:[], sdg:[] }; }
+function v22BlankRow(){ return { statement:"", po:[], dom:"C", lvl:"", wk:[], wp:[], ea:[], sdg:[], pi:[] }; }
 /* "1-7", "1–7", "1 to 7" mean the whole run; BAETE's own tables are written that way, and a
    teacher copying "WP1–WP7" from an outline means all seven, not two. */
 function numsIn(v, max){
@@ -5991,6 +5997,20 @@ function numsIn(v, max){
   });
   return t.split(/[^0-9]+/).map(x=>+x).filter(n=>n>=1&&n<=max).filter((n,i,a)=>a.indexOf(n)===i).sort((a,b)=>a-b);
 }
+/* PO Indicator labels as OCM writes them — "1b", "3a" — from "1b, 3c", "PO1b", "PI 2.c", "1 (b)" or
+   "PO1 (1b, 1c)". numbered: a cell that holds only indicators may also number them, "2.3" being
+   the third indicator of PO2; elsewhere "2.3" is left alone. "PO1 (WK3)", "1st" and "PO1, PO2"
+   give none. Sorted by PO, then letter. */
+function piLabelsIn(t, numbered){
+  const out = [];
+  String(t==null? "" : t).replace(/(?:\bP[IO]\s*-?\s*|(?<![\w.]))(\d{1,2})(?:\.(\d)(?![\d.])|\.?\s*\(\s*([a-z])\s*\)|\.?([a-z])(?![a-z]))/gi, (m,p,d,a,b)=>{
+    const L = d? (numbered && +d>0? String.fromCharCode(96 + +d) : "") : (a || b).toLowerCase();
+    if(L && +p>=1 && +p<=N_PO && out.indexOf(+p+L)<0) out.push(+p+L);
+    return m;
+  });
+  return out.sort((x,y)=>parseInt(x,10)-parseInt(y,10) || x.slice(-1).localeCompare(y.slice(-1)));
+}
+const piLabelPO = l => parseInt(l,10), piLabelK = l => l.slice(-1).charCodeAt(0)-97;
 /* Every Course Information field is required before the record is built, except Section: a course
    with no sections leaves it blank, as the Course Info screen itself allows. */
 const V22_META_REQUIRED = [["code","Course Code"],["title","Course Title"],["credit","Credit Hours"],
@@ -6018,12 +6038,14 @@ function v22SetRow(i,f,v){
   else if(f==="wp") r.wp=numsIn(v,7);
   else if(f==="ea") r.ea=numsIn(v,5);
   else if(f==="sdg") r.sdg=numsIn(v,17);
+  else if(f==="pi"){ r.pi=piLabelsIn(v,true); delete r.piSet; }   // typed now: labels in the set chosen above
 }
 function v22AddRow(){ v22State().rows.push(v22BlankRow()); renderV22Start(); }
 function v22DelRow(i){ v22State().rows.splice(i,1); if(!v22State().rows.length) v22State().rows.push(v22BlankRow()); renderV22Start(); }
 function v22MaxLevel(dom){ return dom==="A"? 5 : dom==="P"? 7 : 6; }
-function validateCORows(rows, fw){
-  const errs=[];
+/* setId: the PO Indicator set chosen on the screen, which a row's indicators are checked against. */
+function validateCORows(rows, fw, setId){
+  const errs=[], set=piSet(setId) || PI_SETS_BUILTIN.ME_Type1;
   rows.forEach((r,i)=>{
     const n=i+1;
     if(!r.statement) errs.push(`CO${n}: the statement is empty`);
@@ -6032,13 +6054,20 @@ function validateCORows(rows, fw){
     if(!(lv>=1 && lv<=v22MaxLevel(r.dom))) errs.push(`CO${n}: BT Level must be 1–${v22MaxLevel(r.dom)} for domain ${r.dom}`);
     if(fw!=="v3" && r.wk.indexOf(9)>=0) errs.push(`CO${n}: K9 does not exist under Version 2.2 (WK9 is new in Version 3)`);
     if(fw!=="v3" && r.sdg.length) errs.push(`CO${n}: SDGs apply only under Version 3 — leave the column blank for a Version 2.2 outline`);
+    const pis=(r.piSet && r.piSet!==setId)? [] : (r.pi||[]);   // labels of another set are dropped at build, not checked
+    if(fw!=="v3" && pis.length) errs.push(`CO${n}: PO Indicators apply only under Version 3 — leave the column blank for a Version 2.2 outline`);
+    if(fw==="v3") pis.forEach(l=>{
+      const p=piLabelPO(l), list=set.pis[p]||[];
+      if(r.po.indexOf(p)<0) errs.push(`CO${n}: indicator ${l} belongs to PO${p}, which this CO is not mapped to — add PO${p} or remove ${l}`);
+      else if(list[piLabelK(l)]===undefined) errs.push(`CO${n}: PO${p} has no indicator ${l} in the set chosen above (${list.length? `${piLabel(p,0)}–${piLabel(p,list.length-1)}` : "none"})`);
+    });
   });
   return errs;
 }
 function coRowsCSV(rows){
   const esc1=v=>{ const t=String(v==null?"":v); return /[",\n]/.test(t)? '"'+t.replace(/"/g,'""')+'"' : t; };
   const out=[V22_COLS];
-  rows.forEach((r,i)=> out.push([i+1, r.statement, r.po.join(", "), r.dom, r.lvl, r.wk.join(", "), r.wp.join(", "), r.ea.join(", "), (r.sdg||[]).join(", ")]));
+  rows.forEach((r,i)=> out.push([i+1, r.statement, r.po.join(", "), r.dom, r.lvl, r.wk.join(", "), r.wp.join(", "), r.ea.join(", "), (r.sdg||[]).join(", "), (r.pi||[]).join(", ")]));
   return "﻿"+out.map(x=>x.map(esc1).join(",")).join("\r\n");
 }
 function parseCORowsCSV(text){
@@ -6054,7 +6083,7 @@ function parseCORowsCSV(text){
     if(i===0 && /statement/i.test(r.join(" "))) return;           // header
     const g=k=>String(r[k]!==undefined? r[k]:"").trim();
     out.push({ statement:g(1), po:numsIn(g(2),N_PO), dom:(g(3).toUpperCase().charAt(0)||"C"), lvl:g(4).replace(/[^0-9]/g,""),
-               wk:numsIn(g(5),9), wp:numsIn(g(6),7), ea:numsIn(g(7),5), sdg:numsIn(g(8),17) });
+               wk:numsIn(g(5),9), wp:numsIn(g(6),7), ea:numsIn(g(7),5), sdg:numsIn(g(8),17), pi:piLabelsIn(g(9),true) });
   });
   return out;
 }
@@ -6069,7 +6098,7 @@ function importCOTable(input){
   const rd=new FileReader();
   rd.onload=e=>{
     const rows=parseCORowsCSV(e.target.result); input.value="";
-    if(!rows.length){ alert("No CO rows were found. The file needs the template's columns: CO, CO Statement, PO, BT Domain, BT Level, Knowledge Profile, Complex Problem Solving, Complex Engineering Activities, SDG."); return; }
+    if(!rows.length){ alert("No CO rows were found. The file needs the template's columns: CO, CO Statement, PO, BT Domain, BT Level, Knowledge Profile, Complex Problem Solving, Complex Engineering Activities, SDG, PO Indicators."); return; }
     v22State().rows=rows; renderV22Start(); toast(rows.length+" CO row"+(rows.length>1?"s":"")+" read — check them, then build");
   };
   rd.readAsText(f);
@@ -6087,7 +6116,12 @@ function exportCOTable(){ downloadFile("CO_table_"+(v22State().meta.code||"cours
    which OCM fills from the Assessments Section; dates and signatures, which belong to the offering
    the file was written for; and §6.1 from a file of another semester (it comes from the last
    Course Report). Two files may be of different semesters: the newer one gives the CO wording,
-   POs and levels, and every CO that differs between them is listed for the teacher to check. */
+   POs and levels, and every CO that differs between them is listed for the teacher to check.
+   PO Indicators — a column of the CO table ("PO Indicator", "PI") or in brackets beside each PO,
+   "PO3 (3a, 3c)" — go into the table's PO Indicators column and are ticked, by PO number and
+   letter, in the set chosen on the screen; a file that has them is a Version 3 outline. Where the
+   file describes its indicators ("2c = Analyze … first principles"), each description is compared
+   with that set's statement, and a set that numbers them differently is named under Check. */
 const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 /* One part of a .docx, as text. Sizes come from the zip's central directory, which is right even
    when a program leaves them out of the local headers. */
@@ -6136,7 +6170,31 @@ function docxText(el){
 }
 const docxKids = (el, name) => Array.from(el.children).filter(c=>c.namespaceURI===W_NS && c.localName===name);
 const docxVal = el => el? (el.getAttributeNS(W_NS,"val") || "") : "";
-/* The body in order: non-empty paragraphs and tables (content controls opened up). */
+/* How a paragraph is set: its style id ("Heading2"), its outline level, and whether every run with
+   text is bold — what marks a heading in a file whose wording or numbering is its own. */
+function docxParaLook(p){
+  const pPr = docxKids(p,"pPr")[0];
+  const style = docxVal(pPr && docxKids(pPr,"pStyle")[0]);
+  const ol = pPr && docxKids(pPr,"outlineLvl")[0];
+  let runs = 0, bold = 0;
+  (function go(n){
+    for(const c of n.children){
+      const ln = c.localName;
+      if(ln==="Fallback" || ln==="txbxContent" || /Pr$/.test(ln)) continue;
+      if(c.namespaceURI===W_NS && ln==="r"){
+        if(!Array.from(c.getElementsByTagNameNS(W_NS,"t")).some(t=>t.textContent.trim())) continue;
+        runs++;
+        const rPr = docxKids(c,"rPr")[0], b = rPr && docxKids(rPr,"b")[0];
+        if(b && !/^(?:0|false|off)$/i.test(docxVal(b))) bold++;
+        continue;
+      }
+      go(c);
+    }
+  })(p);
+  return { style, ol: ol? +docxVal(ol) : null, bold: runs>0 && bold===runs };
+}
+/* The body in order: non-empty paragraphs and tables (content controls opened up), each paragraph
+   with its heading level (wordMarkHeadings()). */
 function docxBlocks(xml){
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   const body = doc.getElementsByTagNameNS(W_NS,"body")[0];
@@ -6145,11 +6203,56 @@ function docxBlocks(xml){
   (function walk(n){
     for(const c of n.children){
       if(c.namespaceURI!==W_NS) continue;
-      if(c.localName==="p"){ const t = docxText(c); if(t) out.push({ type:"p", text:t }); }
+      if(c.localName==="p"){ const t = docxText(c); if(t) out.push(Object.assign({ type:"p", text:t }, docxParaLook(c))); }
       else if(c.localName==="tbl") out.push({ type:"tbl", rows:docxRows(c) });
       else if(c.localName==="sdt" || c.localName==="sdtContent" || c.localName==="customXml") walk(c);
     }
   })(body);
+  wordMarkHeadings(out);
+  return out;
+}
+/* ===== Headings: where each section of the file starts =====
+   Outlines are often written or reworded by an AI tool, so the same section turns up as
+   "12. Course Objectives:", "Course Objectives", "Section 12 – Objectives of the Course" or a bold
+   line with no number. Every paragraph gets a level — 1 a part ("Part D: Learning Resources"),
+   2 a section, 3 a numbered sub-heading ("1) Assessment Strategy:"), 4 a lettered one ("a) Continuous
+   Assessment (30%): …"), 0 body text — from what the file itself shows, strongest first: a Word
+   heading style or outline level; a section number, counted only while the numbers rise (1 … 13a,
+   13b … 16), so a list numbered 1, 2, 3 inside a section is not taken for new sections; a short line
+   set wholly in bold; a short line that opens with a known section name. A field is then read from
+   its own heading up to the next heading of any level (wordBody()), never into the next section. */
+const WORD_SEC_NAME = /^(?:rationale|(?:course\s+)?objectives?|(?:course\s+)?synopsis|(?:summary|description)\s+of\s+the\s+course|course\s+(?:learning\s+)?outcomes?|(?:co|clo)s?\s*[-–]?\s*po|mapping\s+(?:of|with)|course\s+(?:plan|content|schedule)|week[\s-]*wise|weekly\s+(?:plan|schedule|distribution)|teaching[\s-]*learning|assessment\s+(?:strateg|and\s+evaluation|methods?|plan|scheme)|(?:marks?|grade)\s+(?:distribution|breakdown)|distribution\s+of\s+marks|make[\s-]*up|references?\b|(?:reading|learning)\s+(?:materials?|resources)|text\s*books?|grading)/i;
+function wordMarkHeadings(B){
+  let last = 0;   // the last section number seen, as 30 × number + letter
+  const shortLine = t => t.length<=140 && t.split(/\s+/).length<=16 && !/[.!?]["”’)]?$/.test(t);
+  /* "Label:" or "Label: value" — a label of at most eight words and no comma (outside brackets) */
+  const labelled = t => { const m = /^([^:：]{1,80})[:：]/.exec(t); if(!m) return false;
+    const l = m[1].replace(/\([^)]*\)/g,"").trim(); return !!l && !/,/.test(l) && l.split(/\s+/).length<=8; };
+  B.forEach(b=>{
+    if(b.type!=="p") return;
+    const t = b.text.split("\n")[0].trim(), st = String(b.style||"");
+    let lvl = 0;
+    const num = /^(?:section\s+)?(\d{1,2})([a-z])?(?:\.(?!\d)|\s+[–—-]\s|\s*[:：]\s)\s*(\S.*)$/i.exec(t);
+    const key = num? 30 * +num[1] + (num[2]? num[2].toLowerCase().charCodeAt(0)-96 : 0) : 0;
+    const rest = num? num[3] : t;
+    if(/^(?:title|heading\s*1|heading1)$/i.test(st) || b.ol===0 || /^part\s+[a-z](?:\s*$|\s*[:：.–—(-])/i.test(t)) lvl = 1;
+    else if(/^(?:heading\s*3|heading3)$/i.test(st) || b.ol===2) lvl = 3;
+    else if(/^(?:heading\s*[4-9]|heading[4-9])$/i.test(st) || b.ol>=3) lvl = 4;
+    else if(/^\(?(?:\d{1,2}\)|\d{1,2}\.\d{1,2}\.?\s)/.test(t)) lvl = (labelled(t.replace(/^\(?\d{1,2}(?:\.\d{1,2})?[.)]?\s*/,"")) || (b.bold && shortLine(t)))? 3 : 0;
+    else if(/^\(?(?:[a-h]|[ivx]{1,4})\)\s*\S/i.test(t) || /^(?:[a-h]|[ivx]{1,4})\.\s+\S/i.test(t)) lvl = (labelled(t.replace(/^\(?(?:[a-h]|[ivx]{1,4})[.)]\s*/i,"")) || (b.bold && shortLine(t)))? 4 : 0;
+    else if(/^(?:heading\s*2|heading2)$/i.test(st) || b.ol===1) lvl = 2;
+    else if(num && key>last) lvl = 2;
+    else if(b.bold && shortLine(t)) lvl = 2;
+    else if(WORD_SEC_NAME.test(rest) && (shortLine(t) || labelled(rest))) lvl = 2;
+    if(num && key>last && lvl===2) last = key;
+    b.lvl = lvl;
+  });
+  return B;
+}
+/* The paragraphs after heading i, up to the next heading of any level or a table. */
+function wordBody(B, i){
+  const out = [];
+  for(let k=i+1; k<B.length && B[k].type==="p" && !B[k].lvl; k++){ const t = wordUnbracket(B[k].text); if(t) out.push(t); }
   return out;
 }
 /* A table as rows of grid cells: a cell spanning n columns fills n places (the copies marked span),
@@ -6175,10 +6278,10 @@ function docxRows(tbl){
   });
 }
 /* --- Finding things in the blocks --- */
-const WORD_NUM = "^\\s*(?:\\d+(?:\\.\\d+)*\\.?\\s*)?";   // an optional section number: "1.", "1.1", "17.2."
+const WORD_NUM = "^\\s*(?:(?:section\\s+)?\\(?\\d+(?:\\.\\d+)*[a-z]?\\s*[.):–—-]?\\s*)?";   // an optional section number: "1.", "1.1", "17.2.", "13a.", "1)", "Section 6 –"
 /* Template placeholders — "[To be entered for next offering…]", "[To be stated by instructor]" — are
    instructions to the teacher, not values: dropped wherever paragraph text is read. */
-const wordUnbracket = s => String(s||"").replace(/\[[^\]]*\]/g,"").replace(/[ \t]+/g," ").trim();
+const wordUnbracket = s => String(s||"").replace(/\[[^\]]*\]/g,"").replace(/[ \t]+/g," ").replace(/\s+\)/g,")").replace(/\(\s+/g,"(").trim();   // "70% [Midterm 20%, …])" → "70%)"
 /* "1.1 Course Title: X" → { i, v:"X" } — the label as a pattern, a number before it optional. */
 function wordField(B, label){
   const re = new RegExp(WORD_NUM+"(?:"+label+")\\s*[:：]\\s*([\\s\\S]*)$", "i");
@@ -6245,22 +6348,31 @@ function wordPOs(t){
   return out.sort((a,b)=>a-b);
 }
 /* The CO table of either document: CO number, statement, POs, the level under C/A/P (or "C3" in one
-   column), and the delivery methods where the table has them (Specification §3.1). */
+   column), the delivery methods where the table has them (Specification §3.1), and the PO
+   Indicators — a column of their own ("PO Indicator (BAETE V3.0)": "3a, 3c"), or in brackets beside
+   each PO ("PO3 (3a, 3c)"). A CO's pi is left out when the table has no indicators at all. */
 function wordCOs(rows){
   const s = rows && wordSplit(rows, wordNumRow); if(!s) return null;
   const H = s.head;
-  const cSt = H.findIndex((x,j)=>j>0 && /statement|\bcl?os?\b|outcome/.test(x) && !/\bpl?os?\b|\bno\b|number/.test(x));
-  const cPO = H.findIndex(x=>/\bpl?os?\b|program(?:me)?\s+outcome/.test(x));
+  const cSt = H.findIndex((x,j)=>j>0 && /statement|\bcl?os?\b|outcome/.test(x) && !/\bpl?os?\b|\bno\b|number|indicator/.test(x));
+  const cPO = H.findIndex(x=>/\bpl?os?\b|program(?:me)?\s+outcome/.test(x) && !/indicator/.test(x));
+  const cPI = H.findIndex(x=>/indicator|\bpis?\b/.test(x));
   const dom = d => H.findIndex(x=>new RegExp("(?:^|\\s)(?:"+d+")$").test(x));
   const cC = dom("c|cognitive"), cA = dom("a|affective"), cP = dom("p|psychomotor");
   const cLv = (cC<0 && cA<0 && cP<0)? H.findIndex(x=>/bloom|taxonomy|domain|level/.test(x)) : -1;
   const cDel = H.findIndex(x=>/delivery|activit/.test(x));
-  if(cSt<0 || cPO<0 || (cC<0 && cA<0 && cP<0 && cLv<0)) return null;
+  if(cSt<0 || (cPO<0 && cPI<0) || (cC<0 && cA<0 && cP<0 && cLv<0)) return null;
   const notes = [], letters = [];
   const cos = s.data.map(row=>{
     const n = parseInt(wordCell(row,0).replace(/\D/g,""),10);
-    const poTxt = wordCell(row,cPO), po = wordPOs(poTxt);
-    if(po.length && !/\d/.test(poTxt)) letters.push(n);
+    /* POs from the PO column, brackets aside ("PO1 (WK3)" is PO1); with no PO column, the POs
+       of the indicators ("PO Indicator: 1b, 2c" maps PO1 and PO2) */
+    const poTxt = wordCell(row,cPO), piTxt = wordCell(row,cPI);
+    const pi = piLabelsIn(poTxt).concat(piLabelsIn(piTxt,true)).filter((l,j,a)=>a.indexOf(l)===j)
+      .sort((x,y)=>piLabelPO(x)-piLabelPO(y) || x.slice(-1).localeCompare(y.slice(-1)));
+    const bare = wordPOs(poTxt.replace(/\([^)]*\)/g," "));
+    const po = cPO<0? pi.map(piLabelPO).filter((p,j,a)=>a.indexOf(p)===j) : bare.length? bare : wordPOs(poTxt);
+    if(po.length && cPO>=0 && !/\d/.test(poTxt)) letters.push(n);
     let d = "", lvl = "";
     if(cLv>=0){
       const t = wordCell(row,cLv), m = /\b([CAP])\s*-?\s*(\d)/i.exec(t);
@@ -6271,11 +6383,62 @@ function wordCOs(rows){
       [["C",cC],["A",cA],["P",cP]].forEach(([k,j])=>{ const ds = wordCell(row,j).match(/\d/g); if(ds){ doms.push(k); if(!d){ d = k; lvl = String(Math.max(...ds.map(Number))); } } });
       if(doms.length>1) notes.push(`CO${n}: levels are given under more than one domain (${doms.join(", ")}) — ${d} was used.`);
     }
-    return { n, statement:wordParas(row,cSt).join(" ").replace(/\s+/g," ").trim(), po, dom:d||"C", lvl,
+    return { n, statement:wordParas(row,cSt).join(" ").replace(/\s+/g," ").trim(), po, pi, dom:d||"C", lvl,
              delivery: cDel>=0? wordActivities(wordParas(row,cDel)) : null };
   }).filter(c=>c.n>0);
   if(letters.length) notes.push(`The POs of CO${letters.join(", CO")} are written as letters; they were read as numbers (a = 1 … l = 12).`);
-  return cos.length? { cos, notes, del:cDel>=0 } : null;
+  const hasPI = cPI>=0 || cos.some(c=>c.pi.length);
+  if(!hasPI) cos.forEach(c=>{ delete c.pi; });
+  if(cPO<0 && hasPI) notes.push("The CO table has no PO column; each CO's POs were taken from its PO Indicators (3a → PO3).");
+  return cos.length? { cos, notes, del:cDel>=0, pi:hasPI } : null;
+}
+/* The file's own description of the indicators it uses — a line such as "PO Indicator Reference:
+   1b = Apply engineering fundamentals (WK3); 2c = Analyze …", or a two-column table of label and
+   text — as { "1b": "Apply engineering fundamentals (WK3)", … }. */
+function wordPIRef(B){
+  const ref = {};
+  const add = (l, t) => { t = String(t||"").replace(/\s+/g," ").replace(/[\s.;,]+$/,"").trim(); if(l && t.length>8 && !ref[l]) ref[l] = t; };
+  B.forEach(b=>{
+    if(b.type==="p"){
+      if(!/indicator|\bpis?\b/i.test(b.text) && !/(?:^|[;\n])\s*(?:P[IO]\s*-?\s*)?\d{1,2}\.?[a-z]\s*=/i.test(b.text)) return;
+      b.text.replace(/(?:^|[;:\n])\s*(?:P[IO]\s*-?\s*)?(\d{1,2})\.?([a-z])\s*(?:=|:|\s[–—-]\s)\s*([^;\n]+)/gi, (m,p,k,t)=>{
+        if(+p>=1 && +p<=N_PO) add(+p+k.toLowerCase(), t); return m; });
+    } else b.rows.forEach(r=>{
+      const cells = r.filter(c=>!c.span), l = cells[0] && piLabelsIn(cells[0].text, true);
+      if(cells.length>=2 && l && l.length===1 && /^\s*(?:P[IO]\s*-?\s*)?\d{1,2}[.\s]*\(?[a-z]\)?\s*$/i.test(cells[0].text)) add(l[0], cells[1].text);
+    });
+  });
+  return ref;
+}
+/* Which indicators the file describes differently from set: labels whose statement in the set has
+   fewer words in common with the file's description than another indicator of the same PO, or
+   that the set does not have. Words of four letters or more, plural -s dropped; WK citations and
+   words every indicator shares are left out. */
+const PI_REF_STOP = new Set(["with","from","that","this","into","their","such","using","including","appropriate","relevant","required","considering","consider","considerations"]);
+function piRefWords(s){
+  return new Set(String(s||"").toLowerCase().replace(/\bwk\s*\d/g," ").split(/[^a-z]+/)
+    .filter(w=>w.length>3 && !PI_REF_STOP.has(w)).map(w=>w.replace(/ies$/,"y").replace(/s$/,"")));
+}
+function piRefOff(ref, set){
+  const share = (a, b) => { let n = 0; a.forEach(w=>{ if(b.has(w)) n++; }); return a.size? n/a.size : 0; };
+  return Object.keys(ref||{}).filter(l=>{
+    const list = (set && set.pis && set.pis[piLabelPO(l)]) || [], k = piLabelK(l), d = piRefWords(ref[l]);
+    if(list[k]===undefined) return true;
+    const own = share(d, piRefWords(list[k]));
+    return list.some((t,j)=>j!==k && share(d, piRefWords(t))>own);
+  }).sort((x,y)=>piLabelPO(x)-piLabelPO(y) || x.slice(-1).localeCompare(y.slice(-1)));
+}
+/* The Check note for the screen, against the set chosen now (it changes when the set does). */
+function wordPIRefNote(ref, setId){
+  const set = piSet(setId); if(!set || !ref || !Object.keys(ref).length) return "";
+  const off = piRefOff(ref, set); if(!off.length) return "";
+  const l = off[0], st = (set.pis[piLabelPO(l)]||[])[piLabelK(l)];
+  const cut = s => s.length>90? s.slice(0,88).replace(/\s+\S*$/,"")+"…" : s;
+  const fits = Object.values(piSetsAll()).find(x=>x.id!==set.id && !piRefOff(ref, x).length);
+  return `The file's own PO Indicator descriptions do not match the set chosen above (${set.name}) for ${off.join(", ")}: the file's ${l} is “${cut(ref[l])}”, `
+    + (st? `the set's ${l} is “${cut(st)}”.` : `and the set has no ${l}.`)
+    + " Indicators are ticked by PO number and letter, so they would tick the set's statements."
+    + (fits? ` The file's descriptions match ${fits.name} — choose it above if that is the set your programme uses.` : " Check the set chosen above, and the PO Indicators in the table.");
 }
 /* Outline §14 (§13b in the Version 3 unified template): K/P/A per CO, written "K3", "P1, P3",
    "WK1–WK4" or as bare numbers, and SDGs ("SDG 12") where the table has a column for them. */
@@ -6301,10 +6464,10 @@ const WORD_TLA_ALIAS = [
   [/^(?:traditional\s+)?(?:class\s*room\s+)?lectures?(?:\s+(?:method|class|session)s?)?$/i, "Traditional classroom lecture"],
   [/think\W*pair\W*share|^tps$/i, "Think-pair-share"],
   [/brain\s*storm/i, "Brainstorming & concept generation"],
-  [/^(?:tutorials?|worked\s+examples?|(?:analytical\s+|guided\s+|in.?class\s+)?problem[\s-]*solving(?:\s+(?:session|class|exercise)s?)?)$/i, "Worked examples & tutorial problem solving"],
+  [/^(?:tutorials?|worked\s+(?:examples?|problems?)|(?:analytical\s+|guided\s+|in.?class\s+)?problem[\s-]*solving(?:\s+(?:session|class|exercise)s?)?)$/i, "Worked examples & tutorial problem solving"],
   [/^(?:in.?class\s+)?group\s+discussions?$/i, "In-class group discussion"],
   [/flipped\s+class/i, "Flipped classroom"],
-  [/^case\s+stud(?:y|ies)/i, "Case study analysis"],
+  [/^case\s+(?:stud(?:y|ies)|analys[ie]s|discussions?)/i, "Case study analysis"],
   [/^simulations?$|virtual\s+lab/i, "Simulation / virtual lab"],
   [/guest\s+lecture|industry\s+talk/i, "Guest lecture / industry talk"],
   [/(?:field|site|industrial)\s+(?:visit|tour)/i, "Field visit / site tour"],
@@ -6336,21 +6499,22 @@ function wordActivities(paras){
 }
 /* The teachers and their contacts. Version 2.2 (§11): a table under the heading, one teacher per
    cell — name, then "Room:", "E-mail:", "Office Hours:" lines. Version 3 unified template (§6
-   "Course Teacher/Instructor :"): one line, parts split by semicolons — "Dr. X, Assistant Professor,
-   Department of …; Room: …; E-mail: …". A name is what comes before its first comma; a line that is
+   "Course Teacher/Instructor :", or just "Course Teacher:"): one line, parts split by semicolons or
+   bars — "Dr. X, Assistant Professor, Department of …; Room: …; E-mail: …", "X | Room: … | Phone: …".
+   A name is what comes before its first comma; a line that is
    not a contact starts the next teacher only once the current one has a contact; until then its
    parts are read as the designation ("Assistant Professor") and department ("Department of …"). */
 function wordInstructors(B){
-  const x = wordField(B, "(?:name\\s+of\\s+the\\s+)?(?:course\\s+)?(?:teacher\\s*\\/\\s*)?instructors?[^:：]*");
+  const x = wordField(B, "(?:name\\s+of\\s+the\\s+)?(?:course\\s+)?(?:teachers?(?:\\s*\\(s\\))?(?:\\s*\\/\\s*instructors?)?|instructors?)[^:：]*");
   if(!x) return [];
   let units = [];
   if(!x.v && B[x.i+1] && B[x.i+1].type==="tbl") B[x.i+1].rows.forEach(r=>r.forEach(c=>{ if(!c.span && c.paras.length) units.push(c.paras); }));
-  else units = [[x.v].concat(wordParasAfter(B, x.i, /^\s*\d+[a-z]?[.)]\s/i)).filter(Boolean)];
+  else units = [[x.v].concat(wordBody(B, x.i)).filter(Boolean)];   // the teacher lines, up to the next heading
   const KEY = [["name",/^name/i],["room",/^room/i],["phone",/^(?:phone|mobile|cell|tel)/i],["email",/mail/i],["consult",/office\s*hours?|consultation|counsel/i]];
   const people = [];
   units.forEach(ps=>{
     let p = null;
-    ps.join("\n").split(/[\n;]/).map(wordUnbracket).filter(Boolean).forEach(part=>{
+    ps.join("\n").split(/[\n;|]/).map(wordUnbracket).filter(Boolean).forEach(part=>{
       const m = /^([A-Za-z][A-Za-z .\-]{0,24}?)\s*[:：]\s*(.*)$/.exec(part);
       const k = m && KEY.find(([,re])=>re.test(m[1].trim()));
       if(k && k[0]!=="name"){ if(p && !p[k[0]] && m[2].trim()) p[k[0]] = m[2].trim(); return; }
@@ -6381,45 +6545,84 @@ function wordReadOutline(B){
   const o = r.outline = { level: (lv && /year/i.test(lv.v))? lv.v.split("\n")[0] : (r.levelTerm || (lv? lv.v.split("\n")[0] : "")),
     faculty:f("faculty"), dept:f("department"), programme:f("program(?:me)?"), synopsis:"",
     type:f("type\\s+of\\s+(?:the\\s+)?course[^:：]*|course\\s+type[^:：]*"), prereq:f("pre-?\\s*requisites?[^:：]*"), refsReq:"", refsRec:"" };
-  /* Version 3 unified template only: §9 Contact Hours, §10 Total Marks, §11 Rationale and §12 Course
-     Objectives (a heading, then paragraphs), §15 1) Assessment Strategy and 3) Make-up Procedures. A
-     label may stand alone as a heading or carry its text after the colon; "1)" numbers are allowed. */
-  const block = (label, stop) => {
-    const re = new RegExp("^\\s*(?:\\d+(?:\\.\\d+)*[a-z]?[.)]?\\s*)?(?:"+label+")\\s*[:：]?\\s*([\\s\\S]*)$", "i");
-    const i = B.findIndex(b=>b.type==="p" && re.test(b.text)); if(i<0) return "";
-    return wordNA([wordUnbracket(re.exec(B[i].text)[1])].concat(wordParasAfter(B, i, stop)).filter(Boolean).join("\n"));
+  /* The department and programme, where the file gives them on a heading line rather than as numbered
+     fields: "Department of Mechanical and Production Engineering (MPE) · Programme: B.Sc. in …". */
+  B.slice(0,15).forEach(b=>{
+    if(b.type!=="p" || (o.programme && o.dept)) return;
+    b.text.split(/\s*[·|•;\n]\s*/).forEach(part=>{
+      let m;
+      if(!o.programme && (m = /^(?:name\s+of\s+the\s+)?program(?:me)?(?:\s+name)?\s*[:：]\s*(.+)$/i.exec(part))) o.programme = wordUnbracket(m[1]);
+      else if(!o.dept && (m = /^(?:dep(?:ar)?t(?:ment)?\.?\s*[:：]\s*|department\s+of\s+(?:the\s+)?)(.+)$/i.exec(part))) o.dept = wordUnbracket(m[1]);
+    });
+  });
+  /* A text field: its heading — "11. Rationale of the Course:", "Rationale", "1) Assessment Strategy:",
+     "Section 12 – Course Objectives" — with any text after the colon, then its section's paragraphs up
+     to the next heading (wordMarkHeadings()). The label must end the heading or come just before the
+     colon, so "15. Assessment Strategy and Marks Distribution" is not the assessment strategy. A
+     paragraph marked as a heading is preferred over one that only starts with the words. */
+  const block = label => {
+    const re = new RegExp("^\\s*(?:(?:section\\s+)?\\(?(?:\\d+(?:\\.\\d+)*[a-z]?|[a-h]|[ivx]{1,4})\\s*[.):–—-]?\\s*)?(?:"+label+")(?:\\s*\\([^)]*\\))?\\s*(?:[:：–—-]\\s*([\\s\\S]*))?$", "i");
+    const at = any => B.findIndex(b=>b.type==="p" && (any || b.lvl) && re.test(b.text));
+    let i = at(false); if(i<0) i = at(true); if(i<0) return "";
+    return wordNA([wordUnbracket(re.exec(B[i].text)[1]||"")].concat(wordBody(B, i)).filter(Boolean).join("\n"));
   };
-  const nextSec = /^\s*(?:\d+[a-z]?[.)]?\s*)?(?:course\s+objectives?|rationale|mapping\s+of|course\s+plan|assessment\s+and\s+evaluation|learning\s+materials?)\b|^\s*part\s+[a-d]\s*$/i;
   o.contactHours = f("contact\\s+hours?");
   o.totalMarks = f("total\\s+marks");
-  o.rationale = block("rationale(?:\\s+of\\s+the\\s+course)?", nextSec);
-  o.objectives = block("course\\s+objectives?", nextSec);
-  o.assessStrategy = block("assessment\\s+strateg(?:y|ies)", /^\s*\d+[.)]\s|marks\s+distribution|^\s*part\s+[a-d]\s*$/i);
-  o.makeup = block("make[\\s-]*up(?:\\s+(?:procedures?|policy|examinations?|exams?))?", /^\s*\d+[.)]\s|^\s*part\s+[a-d]\s*$|learning\s+materials?/i);
-  const sy = wordField(B, "(?:course\\s+)?synopsis[^:]*");
-  if(sy) o.synopsis = [sy.v].concat(wordParasAfter(B, sy.i, new RegExp(WORD_NUM+"(?:type\\s+of\\s+(?:the\\s+)?course|pre-?\\s*requisite|name\\s+of\\s+the)", "i"))).filter(Boolean).join("\n");
+  o.rationale = block("(?:course\\s+)?rationale(?:\\s+(?:of|for)\\s+(?:the\\s+|this\\s+)?course)?");
+  o.objectives = block("(?:course\\s+)?objectives?(?:\\s+of\\s+(?:the\\s+|this\\s+)?course)?");
+  o.assessStrategy = block("assessment\\s+strateg(?:y|ies)");
+  o.makeup = block("make[\\s-]*up(?:\\s+(?:procedures?|policy|policies|examinations?|exams?|tests?))?");
+  o.synopsis = block("(?:course\\s+)?synopsis(?:\\s+[^:：]{0,60})?|course\\s+(?:description|summary)");
   r.people = wordInstructors(B);
   r.inst = r.people.map(p=>p.name).join(" & ");
   r.co = wordCOs(wordTableAfter(B, /mapping\s+of\s+course\s+outcomes?|cos?\b.*\bpos?\b.*bloom/i))
       || B.filter(b=>b.type==="tbl").map(b=>wordCOs(b.rows)).find(Boolean) || null;
+  r.piRef = wordPIRef(B);
   r.kpa = wordKPA(wordTableAfter(B, /knowledge\s+profile/i))
       || B.filter(b=>b.type==="tbl").map(b=>wordKPA(b.rows)).find(Boolean) || null;
-  const mt = wordTableAfter(B, /assessment\s+methods?|percentages?\s+of\s+assessment/i);
+  /* §15 shares as a table: a name column and a percent / weight / share column — or a Marks column
+     when its rows add up to 100. */
+  const MARKS_HEAD = /marks?\s+(?:distribution|breakdown)|distribution\s+of\s+marks/i;
+  const mt = wordTableAfter(B, /assessment\s+methods?|percentages?\s+of\s+assessment|marks?\s+(?:distribution|breakdown)|distribution\s+of\s+marks/i);
   if(mt && mt.length>1){
-    const H = wordHeads(mt,1), cN = H.findIndex(x=>/method|assessment|component/.test(x)), cP = H.findIndex(x=>/percent|%|weight/.test(x));
-    if(cN>=0 && cP>=0) r.methods = mt.slice(1).map(x=>({ name:wordCell(x,cN), pct:(wordCell(x,cP).match(/\d+(?:\.\d+)?/)||[""])[0] })).filter(x=>x.name && !/^total$/i.test(x.name));
+    const H = wordHeads(mt,1), cN = H.findIndex(x=>/method|assessment|component|item|tool|type/.test(x));
+    const rowsOf = j => mt.slice(1).map(x=>({ name:wordCell(x,cN), pct:(wordCell(x,j).match(/\d+(?:\.\d+)?/)||[""])[0] })).filter(x=>x.name && !/^total$/i.test(x.name));
+    const sumOf = a => a.reduce((s,x)=>s+(parseFloat(x.pct)||0),0);
+    let cP = H.findIndex(x=>/percent|%|weight|share/.test(x));
+    if(cP<0){ const j = H.findIndex((x,k)=>k!==cN && /\bmarks?\b/.test(x)); if(j>=0 && Math.abs(sumOf(rowsOf(j))-100)<0.01) cP = j; }
+    if(cN>=0 && cP>=0) r.methods = rowsOf(cP);
   }
-  /* The Version 3 unified template writes the shares as text under "Marks Distribution":
-     "Class Performance — 10%; Quiz (3 Quizzes) — 20%" (a group's own share in brackets is skipped). */
-  const md = r.methods && r.methods.length? -1 : wordHeading(B, /marks\s+distribution/i);
+  /* §15 shares as text: under a "Marks Distribution" heading ("Class Performance — 10%; Quiz (3 Quizzes)
+     — 20%"), or as the group lines of a section that holds the assessment strategy too ("a) Continuous
+     Assessment (30%): Class Performance: 10% | Quizzes: 20%"). Read up to the end of that section;
+     "Name: 10%", "Name — 10%", "Name = 10%" and "Name (10%)" all give a share, and a group's own
+     share ("Continuous Assessment (30%)") is not a method. */
+  const md = r.methods && r.methods.length? -1
+    : (()=>{ const i = B.findIndex(b=>b.type==="p" && b.lvl && MARKS_HEAD.test(b.text)); return i>=0? i : B.findIndex(b=>b.type==="p" && MARKS_HEAD.test(b.text)); })();
   if(md>=0){
-    const txt = [wordUnbracket(B[md].text.replace(/^[^:：]*[:：]?/,""))].concat(wordParasAfter(B, md, /^\s*\d+\)|^\s*part\s+[a-z]\b|learning\s+materials?/i)).join("\n");
+    const L = B[md].lvl || 2;
+    const own = t => /^\s*(?:(?:section\s+)?\(?(?:\d{1,2}[a-z]?|[a-h]|[ivx]{1,4})\s*[.):–—-]?\s*)?(?:marks?\s+(?:distribution|breakdown)|distribution\s+of\s+marks)\b/i.test(t);
+    const GROUP_LINE = /^\s*(?:\(?[a-z0-9]{1,3}[.)]\s*)?(?:continuous|formative|in[\s-]*course|summative|semester[\s-]*end)\b.*\d\s*%/i;
+    let under = own(B[md].text);
+    const lines = under? [B[md].text.replace(/^[^:：]*[:：]?/,"")] : [];
+    for(let k=md+1; k<B.length; k++){
+      const b = B[k]; if(b.type!=="p") continue;
+      if(b.lvl && b.lvl<=L) break;
+      if(b.lvl===3){ under = own(b.text); if(under){ lines.push(b.text.replace(/^[^:：]*[:：]?/,"")); continue; } }
+      if(under || GROUP_LINE.test(b.text)) lines.push(b.text);
+    }
+    const txt = lines.map(wordUnbracket).join("\n");
     const found = [];
+    const GROUP_NAME = /^(?:continuous|formative|in[\s-]*course|summative|semester[\s-]*end|internal|external)(?:\s+(?:assessments?|evaluations?|examinations?))?$/i;
     /* "a) Continuous Assessment (30%): …" and "b) Summative (70%): …" say which group each method is in */
     txt.split("\n").forEach(line=>{
-      const g = /^\s*(?:[a-z0-9][.)]\s*)?(continuous|formative|in[\s-]*course|summative|semester[\s-]*end)\b/i.exec(line);
+      const g = /^\s*(?:\(?[a-z0-9]{1,3}[.)]\s*)?(continuous|formative|in[\s-]*course|summative|semester[\s-]*end)\b/i.exec(line);
       const kind = g? (/^(?:summative|semester)/i.test(g[1])? "sum" : "ca") : "";
-      line.replace(/([A-Za-z][A-Za-z0-9 .&\/'’-]*?(?:\s*\([^)%]*\))?)\s*(?:[:—–]|\s-)\s*(\d+(?:\.\d+)?)\s*%/g, (m,name,pct)=>{ const x = { name:name.replace(/\s+/g," ").trim(), pct }; if(kind) x.kind = kind; found.push(x); return m; });
+      line.replace(/([A-Za-z][A-Za-z0-9 .&\/'’-]*?)(\s*\((?![^)]*%)[^)]*\))?\s*(?:(?:[:—–=]|\s-)\s*(\d+(?:\.\d+)?)\s*%|\(\s*(\d+(?:\.\d+)?)\s*%\s*\))/g, (m,name,br,p1,p2)=>{
+        name = name.replace(/\s+/g," ").trim();
+        if(!GROUP_NAME.test(name)){ const x = { name:(name+(br||"")).replace(/\s+/g," ").trim(), pct:p1||p2 }; if(kind) x.kind = kind; found.push(x); }
+        return m;
+      });
     });
     if(found.length){
       r.methods = found; r.methodsFromText = true;
@@ -6447,26 +6650,43 @@ function wordReadOutline(B){
       if(over.length) r.notes.push(`The weekly plan has rows for week ${over.join(", ")}; OCM's plan has 14 weeks, so ${over.length>1? "they were" : "it was"} not read.`);
     }
   }
-  /* Version 3 unified §16 "Learning Materials": 1) Recommended Readings → required textbooks;
-     2) Supplementary Readings → recommended references; 3) Others → others. */
-  const lm = wordHeading(B, new RegExp(WORD_NUM+"learning\\s+materials?", "i"));
-  if(lm>=0){
-    const sec = { req:[], rec:[], other:[] }; let cur = null;
-    wordParasAfter(B, lm, /^\s*(?:prepared|checked|approved)\b/i).forEach(l=>{
-      const h = /^\s*\d+[.)]\s*(recommended|required|text\s*books?|supplementary|additional|references?|others?)\b[^:：]*[:：]?\s*(.*)$/i.exec(l);
-      if(h){ cur = /^(recommended|required|text)/i.test(h[1])? "req" : /^others?$/i.test(h[1])? "other" : "rec"; const rest = wordNA(h[2]); if(rest) sec[cur].push(rest); return; }
-      if(cur) sec[cur].push(l);
-    });
+  /* References, wherever the file puts them — "16. Learning Materials", "16. References and Reading
+     Materials", "Part D: Learning Resources", "17. References", "Text Books" — read to the end of that
+     section. Its sub-headings sort the lines: required (text books, "Recommended Readings (Required)"),
+     recommended (reference books, supplementary, additional, further reading), others (online, web,
+     other resources). "Recommended" alone is the required list when the section also has a
+     supplementary one (Version 3 unified), and the recommended list otherwise (Version 2.2's
+     "Required:" / "Recommended:"). Lines before any sub-heading are required. */
+  const REF_NUM = "(?:(?:section\\s+)?\\(?(?:\\d{1,2}[a-z]?(?:\\.\\d+)*|[a-h]|[ivx]{1,4})\\s*[.):–—-]?\\s*)?";
+  const REF_TITLE = new RegExp("^\\s*(?:part\\s+[a-z]\\s*[:：.–—-]\\s*)?"+REF_NUM+"(?:references?(?:\\s+(?:and|&)\\s+(?:reading|learning|text)\\s*(?:materials?|resources|books?))?|(?:reading|learning)\\s+(?:materials?|resources)|books?\\s+and\\s+references)\\s*(?:[:：]|$)", "i");
+  const REF_SUB = new RegExp("^\\s*"+REF_NUM+"((?:recommended|required|essential|core|main|prescribed|text\\s*books?|supplementary|additional|further|optional|secondary|reference\\s+books?|references?|others?|online|web|e-?resources?)\\b[^:：]{0,60}?)\\s*(?:[:：]\\s*(.*))?$", "i");
+  let rh = B.findIndex(b=>b.type==="p" && b.lvl===2 && REF_TITLE.test(b.text));
+  if(rh<0) rh = B.findIndex(b=>b.type==="p" && b.lvl===1 && REF_TITLE.test(b.text));
+  if(rh<0) rh = B.findIndex(b=>b.type==="p" && b.lvl && b.lvl<=2 && /^\W*(?:\w{1,4}[.)]\s*)?(?:text|reference)\s*books?\b/i.test(b.text));   // "Text Books" as the section itself
+  if(rh>=0){
+    const L = B[rh].lvl, items = [];   // { sub:"label" } or { text }
+    const take = (b, isRh) => {
+      const title = REF_TITLE.test(b.text), m = !title && REF_SUB.exec(b.text), lab = /^([^:：]{1,70})[:：]/.exec(b.text);
+      const isSub = !!m && (isRh || !!b.lvl || (!!lab && lab[1].split(/\s+/).length<=7));
+      if(title && (isRh || b.lvl)){ const ot = /[:：]\s*(.+)$/.exec(b.text.split("\n")[0]); if(ot) items.push({ text:ot[1] }); return "title"; }
+      if(isSub){ items.push({ sub:m[1] }); if(m[2]) items.push({ text:m[2] }); return "sub"; }
+      return "";
+    };
+    take(B[rh], true);
+    for(let k=rh+1; k<B.length; k++){
+      const b = B[k]; if(b.type!=="p") continue;
+      if(/^\s*(?:prepared|checked|approved)\s+by\b/i.test(b.text)) break;
+      if(b.lvl && b.lvl<=L && !REF_TITLE.test(b.text) && !REF_SUB.test(b.text)) break;   // the next section, unless it is one of these lists
+      if(!take(b, false)) b.text.split("\n").forEach(t=>items.push({ text:t }));
+    }
+    const subs = items.filter(x=>x.sub).map(x=>x.sub);
+    const hasSupp = subs.some(s=>/supplementary|additional|further|optional|secondary|reference\s+books?/i.test(s));
+    const kindOf = s => /required|text\s*books?|essential|core|main|prescribed/i.test(s)? "req"
+      : /\b(?:others?|online|web|e-?resources?)\b/i.test(s)? "other"
+      : /recommended/i.test(s) && !/supplementary|additional|further/i.test(s)? (hasSupp? "req" : "rec") : "rec";
+    const sec = { req:[], rec:[], other:[] }; let cur = "req";
+    items.forEach(x=>{ if(x.sub) cur = kindOf(x.sub); else { const t = wordUnbracket(x.text); if(t) sec[cur].push(t); } });
     o.refsReq = wordNA(sec.req.join("\n")); o.refsRec = wordNA(sec.rec.join("\n")); o.refsOther = wordNA(sec.other.join("\n"));
-  }
-  const rf = lm>=0? -1 : wordHeading(B, new RegExp(WORD_NUM+"(?:references?|text\\s*books?)\\b", "i"));
-  if(rf>=0){
-    const own = /[:：]\s*(.+)$/.exec(B[rf].text);
-    const req = (own? [own[1]] : []).concat(wordParasAfter(B, rf, new RegExp(WORD_NUM+"recommended", "i")))
-      .map((x,j)=> j===0? x.replace(new RegExp(WORD_NUM+"required[^:：]*[:：]?\\s*", "i"),"") : x).filter(Boolean);
-    o.refsReq = wordNA(req.join("\n"));
-    const rec = wordField(B, "recommended[^:：]*");
-    if(rec) o.refsRec = wordNA([rec.v].concat(wordParasAfter(B, rec.i, /^\s*(?:prepared|checked|approved)\b/i)).filter(Boolean).join("\n"));
   }
   /* OCM says CO and PO: "CLO" and "PLO" in the text read become "CO" and "PO", and the notes say so. */
   const coPo = s => String(s).replace(/\bCLO(?=\d|s?\b)/g, "CO").replace(/\bPLO(?=\d|s?\b)/g, "PO");
@@ -6510,6 +6730,7 @@ function wordReadSpec(B){
   }
   r.co = wordCOs(wordTableAfter(B, /statement\s+of\s+cos?\b|constructive\s+alignment/i))
       || B.filter(b=>b.type==="tbl").map(b=>wordCOs(b.rows)).find(Boolean) || null;
+  r.piRef = wordPIRef(B);
   const tp = wordTableAfter(B, /planned\s+contact\s+hours/i);
   const ts = tp && wordSplit(tp, x=>/^\d{1,3}\.?$/.test(wordCell(x,0)));
   if(ts){
@@ -6547,17 +6768,20 @@ function wordCombine(files, cur){
   const base = (oc && sc)? (newer===S? sc : oc) : (oc || sc);
   const baseDoc = base===sc? S : O, baseName = (base===sc? "Course Specification" : "Course Outline") + (semOf(baseDoc)? " ("+semOf(baseDoc)+")" : "");
   let fw = "v2.2";
-  const rows = base? base.cos.map(c=>({ statement:c.statement, po:c.po.slice(), dom:c.dom, lvl:c.lvl, wk:[], wp:[], ea:[], sdg:[], n:c.n })) : [];
+  const rows = base? base.cos.map(c=>Object.assign({ statement:c.statement, po:c.po.slice(), dom:c.dom, lvl:c.lvl, wk:[], wp:[], ea:[], sdg:[], n:c.n }, c.pi? { pi:c.pi.slice() } : {})) : [];
   if(base){
     notes.push(...base.notes);
     if(oc && sc){
       const other = base===sc? oc : sc;
       if(oc.cos.length!==sc.cos.length) notes.push(`The Course Outline has ${oc.cos.length} COs and the Course Specification ${sc.cos.length}; the table follows the ${baseName}.`);
+      /* indicators only in the other file: taken from it, CO by CO */
+      if(!base.pi && other.pi) rows.forEach(r=>{ const d = other.cos.find(x=>x.n===r.n); r.pi = d && d.pi? d.pi.slice() : []; });
       base.cos.forEach(c=>{
         const d = other.cos.find(x=>x.n===c.n); if(!d) return;
         const diff = [];
         if(wordNorm(c.statement)!==wordNorm(d.statement)) diff.push("wording");
         if(c.po.join()!==d.po.join()) diff.push("POs");
+        if(c.pi && d.pi && c.pi.join()!==d.pi.join()) diff.push("PO Indicators");
         if(c.dom+c.lvl!==d.dom+d.lvl) diff.push("Bloom level");
         if(diff.length) notes.push(`CO${c.n}: the two files differ in the ${diff.join(" and ")}; the ${baseName} is used.`
           + (base===sc && (diff.indexOf("POs")>=0 || diff.indexOf("Bloom level")>=0)? " K/P/A still come from the Course Outline, so check them." : ""));
@@ -6569,14 +6793,21 @@ function wordCombine(files, cur){
     if(O.kpa.v3) fw = "v3";
   } else if(O) notes.push("The Course Outline's K/P/A table (§14) was not found; fill in K/P/A in the table below.");
   else if(rows.length) notes.push("K/P/A are not part of a Course Specification; add the Course Outline as well, or fill them in below.");
+  /* PO Indicators belong to Version 3 only */
+  const withPI = rows.filter(r=>r.pi && r.pi.length).length;
+  if(withPI) fw = "v3";
   /* Delivery methods: the Specification's §3.1, or else the Version 3 course plan — each week's
      teaching-learning strategy, under the CLOs that week lists. Names OCM knows become its own;
-     "Lecture, discussion" is two methods; "derivations & problem solving" is split only when the
-     whole is not itself one OCM activity. */
+     "Lecture, discussion" is two methods; "Lecture & Problem Solving" is split only when the whole
+     is not itself one OCM activity and every part is one — "Data & Case Analysis" stays as written,
+     rather than leaving a method called "Data". */
   const matched = new Map(), unknown = [], fromPlan = [];
   const addAct = (r, name) => {
     let m = wordMatchActivity(name);
-    if(!m && /\s(?:&|and)\s/i.test(name)){ name.split(/\s+(?:&|and)\s+/i).forEach(x=>addAct(r, x.trim())); return; }
+    if(!m && /\s(?:&|and)\s/i.test(name)){
+      const parts = name.split(/\s+(?:&|and)\s+/i).map(x=>x.trim()).filter(Boolean);
+      if(parts.length>1 && parts.every(x=>wordMatchActivity(x))){ parts.forEach(x=>addAct(r, x)); return; }
+    }
     if(m && m!==name) matched.set(name, m); else if(!m && unknown.indexOf(name)<0) unknown.push(name);
     const v = (m || name.charAt(0).toUpperCase()+name.slice(1)).replace(/,/g, ";");
     if(r.delivery.indexOf(v)<0) r.delivery.push(v);
@@ -6602,6 +6833,7 @@ function wordCombine(files, cur){
   if(O && O.levelTerm && curSem) meta.cohort = O.levelTerm+", "+curSem.name;
   /* written at build */
   filled.push("Course information and the CO table below");
+  if(withPI) filled.push(`PO Indicators of ${withPI} CO${withPI>1? "s" : ""}, ticked on the course by PO number and letter in the PO Indicator set chosen above`);
   if(O){
     ex.outline = O.outline; ex.people = O.people;
     const o = O.outline;
@@ -6620,9 +6852,11 @@ function wordCombine(files, cur){
     }
     if(o.refsReq || o.refsRec || o.refsOther) filled.push(`Course Outline ${sec("refs")} ${v3? "learning materials" : "references"}`);
   }
-  const nd = rows.filter(r=>r.delivery && r.delivery.length).length;
+  /* delivery methods, by where they came from: the Specification's §3.1, or the Outline's course plan */
+  const nd = rows.filter(r=>r.delivery && r.delivery.length).length - fromPlan.length, np = fromPlan.length;
   if(S && S.slt){ ex.slt = S.slt; filled.push(`Course Specification §2 SLT (${Object.keys(S.slt).length} entries)`); }
-  if(nd) filled.push(`Course Specification §3.1 delivery methods (${nd} CO${nd>1? "s" : ""})`);
+  if(nd>0) filled.push(`Course Specification §3.1 delivery methods (${nd} CO${nd>1? "s" : ""})`);
+  if(np) filled.push(`Delivery methods of ${np} CO${np>1? "s" : ""}, from the Course Outline's ${olSec({ aust:{ fw } }, "weeks")} course plan (each week's teaching-learning strategy)`);
   if(S){
     if(S.topics && S.topics.length){ ex.topics = S.topics; filled.push(`Course Specification §4.1 topics (${S.topics.length})`); }
     if(S.cqi){
@@ -6632,7 +6866,9 @@ function wordCombine(files, cur){
     if(S.other){ ex.other = S.other; filled.push("Course Specification §6.2"); }
     notes.push("Not read from the Course Specification: the Assessment Method column of §3.1 and the §5.1 Assessment Blueprint. Both fill from the Assessments Section once the assessments are entered there.");
   }
-  return { meta, rows, fw, ex, filled, notes };
+  /* the files' own indicator descriptions, the newer file's first — checked on screen against the set chosen */
+  const piRef = Object.assign({}, ...both.slice().reverse().map(x=>x.piRef || {}));
+  return { meta, rows, fw, ex, filled, notes, piRef };
 }
 /* Fills the identity block. Embed: this offering's own values first, as with any source (see
    embedV22BaseMeta()); otherwise a field the teacher has typed over stays. */
@@ -6680,7 +6916,7 @@ async function v22ImportWord(input){
      (srcId, as for the "This offering" source), so its assessment items and links stay with it. */
   const cur = IS_EMBED? activeCourse() : null;
   if(cur) res.rows.forEach((r,i)=>{ if(cur.cos[i]) r.srcId = cur.cos[i].id; });
-  st.word = { files:read.map(r=>({ name:r.file, kind:r.kind, sem:r.sem? r.sem.name : "" })), ex:res.ex, filled:res.filled, notes:res.notes };
+  st.word = { files:read.map(r=>({ name:r.file, kind:r.kind, sem:r.sem? r.sem.name : "" })), ex:res.ex, filled:res.filled, notes:res.notes, piRef:res.piRef };
   if(res.rows.length){ st.rows = res.rows; st.meta.fw = res.fw; }
   st.rowsSig = JSON.stringify(st.rows);
   wordPrefill(res.meta);
@@ -6688,15 +6924,90 @@ async function v22ImportWord(input){
   renderV22Start();
   toast((res.rows.length? res.rows.length+" CO"+(res.rows.length>1? "s" : "")+" read" : "Read")+" from the Word file"+(read.length>1? "s" : "")+" — check the table and the notes, then build");
 }
+/* Every field Build writes from Word beyond the identity block and the CO table, one row each:
+   what was read, or that the file did not have it. The teacher sees each one before building —
+   a file reworded by an AI tool can put text where OCM does not look for it — and can untick a
+   field that was misread, or that this offering should keep as it is (st.word.skip, honoured by
+   v22ApplyWord()). Keys: "outline.<field>", or people, methods, weeks, delivery, slt, topics,
+   cqiPrev, other. */
+const V22_SLT_LABEL = { lecture:"Lecture", active:"Active learning", reading:"Reading / revision", quiz:"Quiz preparation", assign:"Assignments",
+  midPrep:"Midterm preparation", midExam:"Midterm examination", finalPrep:"Final preparation", finalExam:"Final examination", total:"Total" };
+function v22WordFields(st){
+  const w = st.word, x = w.ex || {}, o = x.outline || {}, out = [];
+  const add = (group, key, label, val, hint, miss) => out.push({ group, key, label, val:String(val==null? "" : val).trim(), hint:hint||"", miss:miss||"" });
+  const hasO = w.files.some(f=>f.kind==="outline"), hasS = w.files.some(f=>f.kind==="spec");
+  if(hasO){
+    const G = "Course Outline", wk = v => olSec({ aust:{ fw:st.meta.fw } }, v);
+    [["level","Level / year and semester"],["type","Course type"],["prereq","Prerequisites"],["faculty","Faculty"],["dept","Department"],["programme","Programme"],
+     ["contactHours","Contact hours"],["totalMarks","Total marks"]].forEach(([k,l])=>{
+      let v = o[k], hint = "";
+      if(k==="dept" && !String(v||"").trim()){ const p = (x.people||[]).find(p=>p.dept); if(p){ v = p.dept; hint = "from the teacher's line"; } }
+      add(G, "outline."+k, l, v, hint);
+    });
+    add(G, "people", "Teacher contacts", (x.people||[]).map(p=>[p.name, p.designation, p.room && "Room "+p.room, p.phone && "Phone "+p.phone, p.email,
+      p.consult && "Office hours: "+p.consult].filter(Boolean).join(" · ")).join("\n"), "written only for the teachers named in Course Teacher(s) above");
+    [["rationale","Rationale"],["objectives","Course objectives"],["synopsis","Synopsis"]].forEach(([k,l])=>add(G, "outline."+k, l, o[k]));
+    const ms = x.methods || [], sum = ms.reduce((s,m)=>s+(parseFloat(m.pct)||0),0);
+    add(G, "methods", wk("methods")+(st.meta.fw==="v3"? " Marks distribution" : " Assessment methods"), ms.map(m=>`${m.name} — ${m.pct}%${m.kind? " ("+(m.kind==="sum"? "summative" : "continuous")+")" : ""}`).join("\n"),
+      ms.length? `total ${sum}%` : "");
+    [["assessStrategy","Assessment strategy"],["makeup","Make-up procedures"]].forEach(([k,l])=>add(G, "outline."+k, wk("methods")+" "+l, o[k]));
+    const weeks = (x.weeks||[]).map((v,i)=>v? `Week ${i+1}: ${v.t.replace(/\n/g,"; ")}${v.teach? " — "+v.teach.replace(/\n/g,", ") : ""}${(v.nos||[]).length? " — CO"+v.nos.join(", CO") : ""}` : "").filter(Boolean);
+    add(G, "weeks", wk("weeks")+" "+(st.meta.fw==="v3"? "Course plan" : "Weekly plan"), weeks.join("\n"), weeks.length? weeks.length+" weeks" : "");
+    [["refsReq","Required textbooks"],["refsRec","Recommended / supplementary"],["refsOther","Other learning materials"]].forEach(([k,l])=>add(G, "outline."+k, wk("refs")+" "+l, o[k]));
+  }
+  if(hasS){
+    const G = "Course Specification";
+    add(G, "slt", "§2 Student learning time", Object.keys(x.slt||{}).map(k=>`${V22_SLT_LABEL[k]||k} ${x.slt[k]} h`).join(" · "));
+    add(G, "topics", "§4.1 Topics", (x.topics||[]).map(t=>t.name+(t.planned? ` (${t.planned} h)` : "")).join("\n"), (x.topics||[]).length? x.topics.length+" topics" : "");
+    add(G, "cqiPrev", "§6.1 CQI recommendations", (x.cqiPrev||[]).filter(r=>r.rec||r.ref).map((r,i)=>`${i+1}. ${r.rec}${r.ref? " — "+r.ref : ""}`).join("\n"), "",
+      w.notes.some(n=>/§6\.1 CQI recommendations were not read/.test(n))? "not read: the file is for another semester (see Check above)" : "");
+    add(G, "other", "§6.2 Any other modifications", x.other);
+  }
+  add("Each CO", "delivery", "Delivery methods", st.rows.map((r,i)=>r.delivery && r.delivery.length? `CO${i+1}: ${r.delivery.join(", ")}` : "").filter(Boolean).join("\n"));
+  /* a field not found is listed only if the chosen template prints it: a Version 3 outline has no Faculty line, Version 2.2 no Rationale */
+  const form = (st.meta.fw==="v3"? "level type prereq dept contactHours totalMarks rationale objectives assessStrategy makeup refsReq refsRec refsOther"
+                                  : "level faculty dept programme synopsis type prereq refsReq refsRec refsOther").split(" ");
+  return out.filter(r=>r.val || r.miss || !/^outline\./.test(r.key) || form.includes(r.key.slice(8)));
+}
+function v22WordSkip(key, off, el){
+  const w = v22State().word; if(!w) return;
+  w.skip = w.skip || {};
+  if(off) w.skip[key] = true; else delete w.skip[key];
+  const tr = el && el.closest("tr"); if(tr) tr.style.opacity = off? ".45" : "";
+}
+function v22WordPreviewHtml(st){
+  const w = st.word, rows = v22WordFields(st), skip = w.skip || {};
+  const found = rows.filter(r=>r.val), missing = rows.length - found.length;
+  const cut = s => s.length>170? s.slice(0,168).replace(/\s+\S*$/,"")+" …" : s;
+  const preview = v => { const ls = v.split("\n").filter(Boolean);
+    return ls.slice(0,2).map(l=>esc(cut(l))).join("<br>") + (ls.length>2? `<br><span style="color:var(--muted)">+ ${ls.length-2} more line${ls.length-2>1? "s" : ""}</span>` : ""); };
+  let g = "";
+  const body = rows.map(r=>{
+    const head = r.group!==g? `<tr><td colspan="2" style="padding:6px 6px 2px;font-weight:700;color:var(--primary-dark);border:none">${esc(r.group)}</td></tr>` : ""; g = r.group;
+    const off = !!skip[r.key];
+    return head + `<tr style="${off? "opacity:.45" : ""}">
+      <td style="vertical-align:top;white-space:nowrap;padding:3px 6px">${r.val? `<label style="cursor:pointer"><input type="checkbox" ${off? "" : "checked"} onchange="v22WordSkip('${esc(r.key)}',!this.checked,this)" title="Untick to leave this field out of the build"> ${esc(r.label)}</label>` : `<span style="color:var(--muted);padding-left:20px">${esc(r.label)}</span>`}</td>
+      <td style="vertical-align:top;padding:3px 6px" ${r.val? `title="${esc(r.val)}"` : ""}>${r.val? preview(r.val) + (r.hint? ` <span style="color:var(--muted)">(${esc(r.hint)})</span>` : "")
+        : `<span style="color:var(--muted)">${esc(r.miss || "not found in the file — fill it in after building, if needed")}</span>`}</td></tr>`;
+  }).join("");
+  return `<details ${w.previewClosed? "" : "open"} ontoggle="if(v22State().word) v22State().word.previewClosed=!this.open" style="margin-top:8px">
+      <summary style="cursor:pointer"><b>What was read</b> — ${found.length} field${found.length===1? "" : "s"} found${missing? `, ${missing} not found` : ""}. Check each before building; untick one that was misread to leave it out.</summary>
+      <div class="tbl-wrap" style="margin-top:4px;max-height:420px;overflow:auto;background:#fff;border:1px solid var(--border);border-radius:8px">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;line-height:1.45">${body}</table></div>
+    </details>`;
+}
 /* What was read, what Build will write, and what to check. */
 function v22WordHtml(){
-  const w = v22State().word; if(!w) return "";
+  const st = v22State(), w = st.word; if(!w) return "";
   const list = a => `<ul style="margin:2px 0 0 18px;padding:0">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  const piNote = st.meta.fw==="v3"? wordPIRefNote(w.piRef, st.meta.piSet) : "";
+  const notes = piNote? [piNote].concat(w.notes) : w.notes;
   return `<div style="background:#f6f8fc;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:6px 0 12px;font-size:12.5px;line-height:1.55">
       <div style="font-weight:700;color:var(--primary-dark);margin-bottom:4px">Read from Word</div>
       ${w.files.map(x=>`<div>📄 <b>${x.kind==="outline"? "Course Outline" : "Course Specification"}</b>${x.sem? " · "+esc(x.sem) : ""} <span style="color:var(--muted)">— ${esc(x.name)}</span></div>`).join("")}
       <div style="margin-top:6px"><b>Build fills in:</b>${list(w.filled)}</div>
-      ${w.notes.length? `<div style="margin-top:6px"><b>Check:</b>${list(w.notes)}</div>` : ""}
+      ${notes.length? `<div style="margin-top:6px"><b>Check:</b>${list(notes)}</div>` : ""}
+      ${v22WordPreviewHtml(st)}
       <p style="margin:6px 0 0;color:var(--muted)">The files were read in this browser only; they are not uploaded or kept.</p>
       <div class="btn-row" style="margin:8px 0 0"><button class="btn secondary small" onclick="v22WordPick()">Choose other Word files…</button></div>
     </div>`;
@@ -6709,25 +7020,26 @@ function v22ApplyWord(n, st){
   if(!w || (IS_EMBED && !(st.embed && st.embed.pick==="word"))) return;
   ensureAust(n);
   const x = w.ex, a = n.aust, o = a.outline;
-  Object.keys(x.outline || {}).forEach(k=>{ if(String(x.outline[k]||"").trim()) o[k] = x.outline[k]; });
+  const skip = w.skip || {}, use = k => !skip[k];   // a field the teacher unticked under "What was read" is left as it is
+  Object.keys(x.outline || {}).forEach(k=>{ if(use("outline."+k) && String(x.outline[k]||"").trim()) o[k] = x.outline[k]; });
   const key = s => String(s||"").toLowerCase().replace(/\b(?:dr|prof|professor|mr|mrs|ms|engr)\b\.?/g,"").replace(/[^a-z]/g,"");
   const names = String(n.instructor||"").split(/\s*(?:&|,|;|\band\b)\s*/i).map(key).filter(Boolean);
   const mine = (x.people || []).filter(p=>{ const k = key(p.name); return k && names.some(m=>m.includes(k) || k.includes(m)); });
-  ["room","phone","email","consult","designation"].forEach(f=>{
+  if(use("people")) ["room","phone","email","consult","designation"].forEach(f=>{
     const v = mine.map(p=>p[f]||"").filter((s,j,arr)=>s && arr.indexOf(s)===j).join("; ");
     if(v) o[f] = v;
   });
   /* the department, where the file gives it only in a teacher's line (the Version 3 template) */
-  if(!String((x.outline||{}).dept||"").trim()){ const d = (mine.find(p=>p.dept) || (x.people||[]).find(p=>p.dept) || {}).dept; if(d) o.dept = d; }
-  if(x.weeks){
+  if(use("outline.dept") && !String((x.outline||{}).dept||"").trim()){ const d = (mine.find(p=>p.dept) || (x.people||[]).find(p=>p.dept) || {}).dept; if(d) o.dept = d; }
+  if(x.weeks && use("weeks")){
     /* a week's CO numbers are the files' own: the row that came from that CO, if still in the table, gives its CO */
     const idOf = no => { const j = st.rows.findIndex(r=>r.wordNo===no); return j>=0 && n.cos[j]? n.cos[j].id : null; };
     o.weeks = Array.from({length:14}, (_,i)=>{ const w = x.weeks[i];
       return w? { t:w.t, m:w.m, teach:w.teach||"", cos:(w.nos||[]).map(idOf).filter(Boolean) } : { t:"", m:"", teach:"", cos:[] }; });
   }
-  if(x.methods) o.methods = x.methods.map(m=>Object.assign({ name:m.name, pct:m.pct }, m.kind? { kind:m.kind } : {}));
-  if(x.slt) Object.keys(x.slt).forEach(k=>{ a.spec.slt[k] = x.slt[k]; });
-  if(x.topics){
+  if(x.methods && use("methods")) o.methods = x.methods.map(m=>Object.assign({ name:m.name, pct:m.pct }, m.kind? { kind:m.kind } : {}));
+  if(x.slt && use("slt")) Object.keys(x.slt).forEach(k=>{ a.spec.slt[k] = x.slt[k]; });
+  if(x.topics && use("topics")){
     const keep = {}; a.spec.topics.forEach(t=>{ if(t.name) keep[t.name.toLowerCase()] = t; });
     a.spec.topics = x.topics.map(t=>{
       const old = keep[t.name.toLowerCase()] || {};   // a topic of the same name keeps its actual hours, plan and links to COs still here
@@ -6735,9 +7047,9 @@ function v22ApplyWord(n, st){
                tla:old.tla||[], res:old.res||[], resExcl:old.resExcl||[], tlaExcl:old.tlaExcl||[] };
     });
   }
-  if(x.cqiPrev) a.spec.cqiPrev = x.cqiPrev.map(r=>({ rec:r.rec, ref:r.ref }));
-  if(x.other) a.spec.other = x.other;
-  st.rows.forEach((r,i)=>{ const co = n.cos[i]; if(co && r.delivery && r.delivery.length) co.delivery = r.delivery.join(", "); });
+  if(x.cqiPrev && use("cqiPrev")) a.spec.cqiPrev = x.cqiPrev.map(r=>({ rec:r.rec, ref:r.ref }));
+  if(x.other && use("other")) a.spec.other = x.other;
+  if(use("delivery")) st.rows.forEach((r,i)=>{ const co = n.cos[i]; if(co && r.delivery && r.delivery.length) co.delivery = r.delivery.join(", "); });
 }
 /* A course's COs as rows of this table. srcId ties each row back to its CO, so a build from a
    prefilled table (embed mode — see embedBuildV22()) keeps the CO's id and its assessment mapping;
@@ -6746,8 +7058,28 @@ function coRowsOf(c){
   return c.cos.map(co=>{
     const dom=(co.btDomain||"Cognitive").charAt(0);
     const lvl = dom==="A"? (lvlTag(co.bloomA)||"").replace(/\D/g,"") : dom==="P"? (lvlTag(co.bloomP)||"").replace(/\D/g,"") : String(BLOOMS.indexOf(co.bloom)+1||"");
-    return { srcId:co.id, statement:co.statement||"", po:Object.keys(co.po||{}).filter(p=>co.po[p]>0).map(Number).sort((a,b)=>a-b), dom, lvl,
+    const r = { srcId:co.id, statement:co.statement||"", po:Object.keys(co.po||{}).filter(p=>co.po[p]>0).map(Number).sort((a,b)=>a-b), dom, lvl,
              wk:(co.wk||[]).slice(), wp:(co.wp||[]).slice(), ea:(co.ea||[]).slice(), sdg:(co.sdg||[]).slice() };
+    if(fwV3(c)){ r.pi = piListOf(co).split(", ").filter(Boolean); r.piSet = courseSetId(c); }   // ticked in c's own set
+    return r;
+  });
+}
+/* The table's PO Indicators onto the COs just built from it (same order), once course c's own
+   indicator list is in place (coursePIs): by PO number and letter, for a PO the CO maps. A row
+   with no pi (a Word file without indicators) leaves the CO's ticks; one whose labels were ticked
+   in another set than the one chosen is skipped — its ticks are cleared with the set change. */
+function v22SetPIs(c, st){
+  if(!fwV3(c)) return;
+  const pis = coursePIs(c), setId = st.meta.piSet;
+  st.rows.forEach((r,i)=>{
+    const co = c.cos[i];
+    if(!co || !Array.isArray(r.pi) || (r.piSet && r.piSet!==setId)) return;
+    co.pi = {};
+    r.pi.forEach(l=>{
+      const p = piLabelPO(l), k = piLabelK(l);
+      if(co.po[p] && (pis[p]||[])[k]!==undefined && !(co.pi[p]||[]).includes(k)) (co.pi[p] = co.pi[p]||[]).push(k);
+    });
+    Object.values(co.pi).forEach(a=>a.sort((x,y)=>x-y));
   });
 }
 /* The same file, from any existing course — the record of a v2.2 offering, or a finished v3 course for the committee. */
@@ -6766,7 +7098,16 @@ function startFromV22(){
 function renderV22Start(){
   const el=document.getElementById("tab-dashboard"); if(!el) return;
   const st=v22State(), m=st.meta, v3=m.fw==="v3";
-  const errs=validateCORows(st.rows, m.fw);
+  const errs=validateCORows(st.rows, m.fw, m.piSet);
+  const setName=(piSet(m.piSet)||{}).name||"";
+  /* PO Indicators: labels in the set chosen below; a row read from a course ticked in another set shows them as cleared */
+  const piCell=(r,i)=>{
+    if(!v3) return `<span style="color:var(--muted);font-size:11px">v3 only</span>`;
+    const stale=!!(r.piSet && r.piSet!==m.piSet);
+    return `<input class="di" style="width:80px;text-align:center" value="${stale? "" : esc((r.pi||[]).join(", "))}" onchange="v22SetRow(${i},'pi',this.value)"
+      placeholder="${stale? "set changed" : "e.g., 1b"}" title="${stale? esc(`Ticked in another indicator set (${(piSet(r.piSet)||{}).name||r.piSet}). Indicators go by position, so they are cleared at build — type this CO's indicators in the set chosen above.`)
+      : esc(`PO number and letter in the set chosen above${setName? " ("+setName+")" : ""} — e.g., 1b, 3a`)}">`;
+  };
   /* Code and semester belong to the OBE File Manager in embed mode — every save is filed under them. */
   const pinned=(label,v)=>`<label class="fld">${label} <input class="di" value="${esc(v)}" disabled title="Set by the OBE File Manager — this window is that offering"></label>`;
   const rowsHtml=st.rows.map((r,i)=>`
@@ -6774,6 +7115,7 @@ function renderV22Start(){
       <td style="text-align:center;white-space:nowrap"><b>CO${i+1}</b></td>
       <td><textarea class="di" rows="2" style="width:100%;min-width:260px;overflow-y:hidden" oninput="autoGrowTA(this)" onchange="v22SetRow(${i},'statement',this.value)" placeholder="what the student will be able to do">${esc(r.statement)}</textarea></td>
       <td><input class="di" style="width:64px;text-align:center" value="${esc(r.po.join(", "))}" onchange="v22SetRow(${i},'po',this.value)" placeholder="1–12"></td>
+      <td>${piCell(r,i)}</td>
       <td><select class="di" onchange="v22SetRow(${i},'dom',this.value);renderV22Start()"><option ${r.dom==="C"?"selected":""}>C</option><option ${r.dom==="A"?"selected":""}>A</option><option ${r.dom==="P"?"selected":""}>P</option></select></td>
       <td><input class="di" style="width:48px;text-align:center" value="${esc(r.lvl)}" onchange="v22SetRow(${i},'lvl',this.value)" placeholder="1–${v22MaxLevel(r.dom)}"></td>
       <td><input class="di" style="width:80px;text-align:center" value="${esc(r.wk.join(", "))}" onchange="v22SetRow(${i},'wk',this.value)" placeholder="${v3?"1–9":"1–8"}" title="Numbers, or a range such as 1-4"></td>
@@ -6788,7 +7130,7 @@ function renderV22Start(){
     <input type="file" id="v22WordInput" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple style="display:none" onchange="v22ImportWord(this)">
     ${IS_EMBED? `<p class="hint">Convert this offering from one already on the OBE Drive, or from your Course Outline and Course Specification in Word. Pick it below — OCM fills the course information and the CO table (§13 and §14) from it; check both, correct anything, then build. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the modification rows and the Version 3 course — all in this offering.</p>
     ${embedV22SourcesHtml()}`
-    : `<p class="hint">Enter the course and its COs as they stand in the outline — §13 and §14 in one table, numbers only. Type them here, read them from your Course Outline and Course Specification in Word (.docx), or download the template, fill it in a spreadsheet and import it. Nothing else from the old course is needed. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the modification rows and the Version 3 course.</p>
+    : `<p class="hint">Enter the course and its COs as they stand in the outline — §13 and §14 in one table, numbers only (a Version 3 outline's PO Indicators as PO number and letter, 1b). Type them here, read them from your Course Outline and Course Specification in Word (.docx), or download the template, fill it in a spreadsheet and import it. Nothing else from the old course is needed. Next comes the conversion: a prompt for your AI tool, its proposal pasted back, checked by OCM, then the modification rows and the Version 3 course.</p>
     ${v22WordHtml()}`}
     <div class="grid c2" style="max-width:900px">
       ${IS_EMBED? pinned("Course Code", m.code) : `<label class="fld">Course Code <input class="di" value="${esc(m.code)}" placeholder="e.g., ME 4011" onchange="v22SetMeta('code',this.value)"></label>`}
@@ -6813,7 +7155,7 @@ function renderV22Start(){
       <button class="btn secondary small" onclick="exportCOTable()">⬇ Export this table</button>
     </div>
     <div class="tbl-wrap" style="margin-top:10px"><table class="tbl">
-      <thead><tr><th>CO</th><th style="min-width:280px">CO Statement</th><th>PO</th><th>BT Domain</th><th>BT Level</th>
+      <thead><tr><th>CO</th><th style="min-width:280px">CO Statement</th><th>PO</th><th title="Version 3 only — PO number and letter in the PO Indicator set chosen above, e.g., 1b, 3a">PO Indicators</th><th>BT Domain</th><th>BT Level</th>
         <th title="BAETE Table 6.1">Knowledge Profile<br><span style="font-weight:400;font-size:11px;color:var(--muted)">${v3?"WK1–WK9":"K1–K8"}</span></th>
         <th title="BAETE Table 6.2 — Range of Complex Engineering Problem Solving">Range of Complex Problem Solving<br><span style="font-weight:400;font-size:11px;color:var(--muted)">${v3?"WP1–WP7":"P1–P7"}</span></th>
         <th title="BAETE Table 6.3 — Range of Complex Engineering Activities">Range of Complex Engineering Activities<br><span style="font-weight:400;font-size:11px;color:var(--muted)">${v3?"EA1–EA5":"A1–A5"}</span></th>
@@ -6852,7 +7194,7 @@ function buildV22Course(){
   const st=v22State(), m=st.meta, v3=m.fw==="v3";
   const me=v22MetaErrors();
   if(me.length){ alert("Complete the Course Information first:\n\n• "+me.join("\n• ")); return; }
-  const errs=validateCORows(st.rows, m.fw); if(errs.length){ alert(errs.join("\n")); return; }
+  const errs=validateCORows(st.rows, m.fw, m.piSet); if(errs.length){ alert(errs.join("\n")); return; }
   if(IS_EMBED){ embedBuildV22(); return; }   // one offering per window — rebuilt in place, not added
   const c=ensureAust({ id:uid(), code:m.code, title:m.title, credit:m.credit, semester:m.sem, program:m.program,
     instructor:m.inst, section:m.section, cohort:m.cohort,
@@ -6861,7 +7203,7 @@ function buildV22Course(){
   st.rows.forEach(r=>{ c.cos.push(v22RowToCO(c, r, null)); });
   v22ApplyWord(c, st);   // the rest of a Word Course Outline / Specification, when the table came from one
   c.aust.piSetId = m.piSet || (inst().defaults.piSet||"ME_Type1");
-  if(v3){ delete c.aust.pis; coursePIs(c); } else { c.aust.src22=true; migPropose(c); }
+  if(v3){ delete c.aust.pis; coursePIs(c); v22SetPIs(c, st); } else { c.aust.src22=true; migPropose(c); }
   state.courses.push(c); state.activeCourseId=c.id;
   window._v22=null;
   save(); refresh(); showTab("cos");
@@ -11764,7 +12106,7 @@ function embedV22Suggested(){
   const e = v22State().embed; if(!e) return null;
   return e.srcs.find(s=>s.current) || e.srcs.find(s=>!s.current && s.course.cos.length) || null;
 }
-function v22RowBlank(r){ return !r.statement && !r.po.length && !r.lvl && !r.wk.length && !r.wp.length && !r.ea.length && !(r.sdg||[]).length; }
+function v22RowBlank(r){ return !r.statement && !r.po.length && !r.lvl && !r.wk.length && !r.wp.length && !r.ea.length && !(r.sdg||[]).length && !(r.pi||[]).length; }
 function v22RowsPristine(){ const st = v22State(); return JSON.stringify(st.rows)===st.rowsSig || st.rows.every(v22RowBlank); }
 function v22PickSource(key){
   if(key==="word"){ v22WordPick(); return; }   // the tile opens the file chooser; v22ImportWord() selects it once something is read
@@ -11872,7 +12214,7 @@ function embedBuildV22(){
   n.aust.piSetId = m.piSet || (inst().defaults.piSet||"ME_Type1");
   delete n.aust.mig;   // the worksheet is drafted afresh from the rows just built
   /* Indicators are ticked by position, so a different set would point old ticks at other statements — cleared, as applyPISet() does. */
-  if(v3){ n.aust.src22 = false; if(!sameSet){ delete n.aust.pis; n.cos.forEach(co=>{ co.pi = {}; }); } coursePIs(n); }
+  if(v3){ n.aust.src22 = false; if(!sameSet){ delete n.aust.pis; n.cos.forEach(co=>{ co.pi = {}; }); } coursePIs(n); v22SetPIs(n, st); }
   else{
     n.aust.src22 = true;
     const cm = comodOf(n); if(!cm.effectiveFrom) cm.effectiveFrom = embedSemesterName;   // the move takes effect in this offering
